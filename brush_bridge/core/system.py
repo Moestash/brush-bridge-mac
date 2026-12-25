@@ -196,3 +196,12 @@ def first_existing(paths: Iterable[Path]) -> Optional[Path]:
 def open_in_explorer(path: Path) -> None:
     if IS_WINDOWS:
         subprocess.Popen(["explorer", "/select,", str(path)])
+    elif sys.platform == "darwin":
+        path = path.absolute()
+        # Reveal the export, or open its folder if the file has since moved.
+        args = ["-R", str(path)] if path.exists() else [str(path.parent)]
+        result = subprocess.run(["/usr/bin/open", *args], capture_output=True, text=True)
+        if result.returncode:
+            raise OSError(result.stderr.strip() or "Finder could not open the folder.")
+    else:
+        subprocess.Popen(["xdg-open", str(path.absolute().parent)])

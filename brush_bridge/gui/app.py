@@ -148,7 +148,15 @@ def result_dialog(parent, ok: bool, message: str, files: list[Path]):
     buttons.button(QDialogButtonBox.Ok).setDefault(True)
     if files:
         folder = buttons.addButton("Open containing folder", QDialogButtonBox.ActionRole)
-        folder.clicked.connect(lambda: open_in_explorer(Path(files[0])))
+
+        def reveal_export():
+            path = Path(files[0])
+            try:
+                open_in_explorer(path)
+            except OSError as exc:
+                QMessageBox.warning(box, "Could not open folder", f"{path.absolute().parent}\n\n{exc}")
+
+        folder.clicked.connect(reveal_export)
     layout.addWidget(buttons)
     screen = box.screen().availableGeometry()
     height = 140 + min(16, text.blockCount()) * text.fontMetrics().lineSpacing()
