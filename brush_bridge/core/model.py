@@ -208,9 +208,9 @@ class Brush:
     def warn_extras(self, app: str, *, edge: bool = False, color_shift: bool = False) -> None:
         """Note effects that the target ``app`` cannot store."""
         if self.edge.is_active() and not edge:
-            self.warn(f"{app} 没有“边缘加深/湿边/灼边”效果，已忽略。")
+            self.warn(f"{app} does not support dark, wet or burnt edges. Effect skipped.")
         if self.color.has_shift() and not color_shift:
-            self.warn(f"{app} 不支持颜色随压力/倾斜变化（色相/饱和度/亮度/辅助颜色），已忽略。")
+            self.warn(f"{app} does not support pressure or tilt controls for color. Controls skipped.")
 
     def main_tip(self) -> Image.Image:
         """First tip, or a rendered computed round tip."""

@@ -15,7 +15,7 @@ from ..core.system import safe_filename, unique_path
 @register_codec
 class ImagesCodec(FormatCodec):
     id = "images"
-    name = "图片笔尖 (.png/.jpg)"
+    name = "Image tips (.png/.jpg)"
     extensions = (".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".webp")
     can_read = True
     can_write = True
@@ -30,9 +30,9 @@ class ImagesCodec(FormatCodec):
         except Exception:
             return None
         info = FileInfo(path=path, format_id=self.id, format_name=self.name, version=mode, brush_count=1)
-        info.details["尺寸"] = f"{size[0]}×{size[1]}"
+        info.details["Dimensions"] = f"{size[0]}×{size[1]}"
         if max(size) > 5000:
-            info.problems.append("图片超过 5000 像素，部分软件（如 Photoshop）不接受这么大的笔尖，转换时会自动缩小。")
+            info.problems.append("Image exceeds 5000 pixels. Conversion will scale it down for apps such as Photoshop.")
         return info
 
     def read(self, path: Path) -> list[Brush]:
@@ -62,7 +62,7 @@ class ImagesCodec(FormatCodec):
                 rgba.save(p)
                 files.append(p)
             if b.texture is not None:
-                p = unique_path(folder / f"{safe_filename(b.name)}_纹理.png")
+                p = unique_path(folder / f"{safe_filename(b.name)}_texture.png")
                 b.texture.image.convert("L").save(p)
                 files.append(p)
         return files

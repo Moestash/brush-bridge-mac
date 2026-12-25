@@ -35,7 +35,7 @@ COLUMNS_SINCE = {"BrushColorMixingMode": 139, "BrushLMSLinearity": 139, "BrushBl
 # Clip Studio Paint release -> newest Manager.Version it is known to read
 #   138: last 1.x releases (no colour-mixing mode); 139: 2.0 ... 4.x; 145: 5.x
 APP_SERIES = [((5, 0), 145), ((2, 0), 139), ((0, 0), 138)]
-TARGET_CHOICES = {"auto": "", "1.x": "1.13", "2.x – 4.x": "2.0", "5.x 及以上": "5.0"}
+TARGET_CHOICES = {"auto": "", "1.x": "1.13", "2.x – 4.x": "2.0", "5.x and later": "5.0"}
 
 
 def manager_version_for(app_version: str) -> Optional[int]:
@@ -340,14 +340,14 @@ def version_label(manager_version: int, installed: Optional["Schema"] = None) ->
         return f"Clip Studio Paint {VERIFIED_VERSIONS[manager_version]}"
     if installed and installed.version:
         if manager_version == installed.version:
-            return f"与已安装的 Clip Studio Paint {installed.app_version} 相同"
+            return f"Matches installed CSP {installed.app_version}"
         if manager_version > installed.version:
-            return f"比已安装的 Clip Studio Paint {installed.app_version} 更新"
-        return f"比已安装的 Clip Studio Paint {installed.app_version} 更旧"
+            return f"Newer than installed CSP {installed.app_version}"
+        return f"Older than installed CSP {installed.app_version}"
     best = max((v for v in VERIFIED_VERSIONS if v <= manager_version), default=None)
     if best is None:
-        return "早于 Clip Studio Paint 5.1"
-    return f"Clip Studio Paint {VERIFIED_VERSIONS[best]} 或更新"
+        return "Before Clip Studio Paint 5.1"
+    return f"Clip Studio Paint {VERIFIED_VERSIONS[best]} or later"
 
 
 # ---------------------------------------------------------------------------------------------

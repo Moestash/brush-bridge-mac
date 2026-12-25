@@ -12,7 +12,7 @@ from ..core.model import Brush, BrushRef
 from ..core.plugin import AppAdapter, AppInstall, InstallResult, codec, register_app
 from ..core.system import IS_WINDOWS, documents_dir, safe_filename, unique_path
 
-EXPORT_DIR_NAME = "brush-bridge 导出"
+EXPORT_DIR_NAME = "Brush Bridge export"
 SCAN_BUDGET_S = 2.0
 _EXTS = (".brushset", ".brush")
 # Files that are cloud placeholders (iCloud/OneDrive "online only") must not be opened while
@@ -20,12 +20,12 @@ _EXTS = (".brushset", ".brush")
 _CLOUD_ATTRS = 0x00400000 | 0x00040000 | 0x00001000  # RECALL_ON_DATA_ACCESS | RECALL_ON_OPEN | OFFLINE
 
 INSTALL_HELP = (
-    "Procreate 只能在 iPad 上使用，无法从电脑直接安装。请把这个 .brushset 文件传到 iPad：\n"
-    "  • 隔空投送（AirDrop，Mac 电脑）；\n"
-    "  • iCloud 云盘：放进 iCloud Drive 文件夹，等待同步后在 iPad 的“文件”App 里找到它；\n"
-    "  • 微信/QQ“文件传输助手”、网盘或数据线拷贝到 iPad 的“文件”App。\n"
-    "然后在 iPad 上轻点该文件（或选择“共享 → Procreate”），Procreate 会自动导入，"
-    "新笔刷集出现在笔刷库最上方。"
+    "Procreate runs on iPad. Transfer the .brushset file to your iPad using one of these methods:\n"
+    "  • AirDrop from your Mac\n"
+    "  • Sync through iCloud Drive and open Files on your iPad\n"
+    "  • Copy to Files using a cable, cloud storage or a messaging app\n"
+    "Tap the file or choose Share → Procreate. "
+    "The new set will appear at the top of the Brush Library."
 )
 
 
@@ -137,7 +137,7 @@ class ProcreateAdapter(AppAdapter):
 
     def detect(self) -> list[AppInstall]:
         icloud = icloud_drive_dir()
-        return [AppInstall(app_id=self.id, name=self.name, version="无法在电脑上检测",
+        return [AppInstall(app_id=self.id, name=self.name, version="Cannot detect on Mac",
                            data_dir=default_export_dir(),
                            extra={"icloud": str(icloud) if icloud else "", "ipad_only": True})]
 
@@ -176,30 +176,30 @@ class ProcreateAdapter(AppAdapter):
                 refs.append(BrushRef(
                     name=path.stem, key=f"{path}::0", group=group,
                     loader=(lambda p=path: c.read(p)[0]),
-                    detail="云端文件，未下载" if cloud else "未展开"))
+                    detail="Cloud file, not downloaded" if cloud else "Collapsed"))
         return refs
 
     def install(self, inst: AppInstall, brushes: list[Brush], **options) -> InstallResult:
         if not brushes:
-            return InstallResult(ok=False, message="没有要导出的笔刷。")
+            return InstallResult(ok=False, message="No brushes to export.")
         out_dir = Path(options.get("out_dir") or inst.data_dir or default_export_dir())
         title = (options.get("set_name") or options.get("name")
                  or next((b.group for b in brushes if b.group), "")
-                 or (brushes[0].name if len(brushes) == 1 else "brush-bridge 笔刷"))
+                 or (brushes[0].name if len(brushes) == 1 else "Brush Bridge brushes"))
         try:
             out_dir.mkdir(parents=True, exist_ok=True)
             path = unique_path(out_dir / f"{safe_filename(title, 'brush-bridge')}.brushset")
             files = codec("procreate").write(brushes, path, set_name=title,
                                              prefer_native=options.get("prefer_native", True))
         except Exception as e:  # noqa: BLE001
-            return InstallResult(ok=False, message=f"导出 Procreate 笔刷失败：{e}")
-        where = "iCloud 云盘" if icloud_drive_dir() and _is_under(out_dir, icloud_drive_dir()) else "文件夹"
-        msg = (f"已导出 {len(brushes)} 个笔刷到{where}：\n{files[0]}\n\n" + INSTALL_HELP)
+            return InstallResult(ok=False, message=f"Procreate export failed: {e}")
+        where = "iCloud Drive" if icloud_drive_dir() and _is_under(out_dir, icloud_drive_dir()) else "folder"
+        msg = (f"Exported {len(brushes)} brushes to {where}:\n{files[0]}\n\n" + INSTALL_HELP)
         notes = sorted({n for b in brushes for n in b.notes})
         if notes:
-            msg += "\n\n转换提示：\n" + "\n".join(f"  • {n}" for n in notes[:10])
+            msg += "\n\nConversion notes\n" + "\n".join(f"  • {n}" for n in notes[:10])
             if len(notes) > 10:
-                msg += f"\n  • ……另有 {len(notes) - 10} 条"
+                msg += f"\n  • …and {len(notes) - 10} more"
         return InstallResult(ok=True, message=msg, files=list(files))
 
     def install_files(self, inst: AppInstall, files: list[Path]) -> InstallResult:
@@ -215,12 +215,12 @@ class ProcreateAdapter(AppAdapter):
                 shutil.copy2(f, dst)
                 copied.append(dst)
         except OSError as e:
-            return InstallResult(ok=False, message=f"复制文件失败：{e}", files=copied)
+            return InstallResult(ok=False, message=f"Copy failed: {e}", files=copied)
         if not copied:
-            return InstallResult(ok=False, message="没有 Procreate 能导入的文件（.brushset / .brush / .abr）。")
-        msg = f"已复制 {len(copied)} 个文件到：\n{out_dir}\n\n" + INSTALL_HELP
+            return InstallResult(ok=False, message="No Procreate-compatible files (.brushset, .brush or .abr).")
+        msg = f"Copied {len(copied)} files to:\n{out_dir}\n\n" + INSTALL_HELP
         if any(p.suffix.lower() == ".abr" for p in copied):
-            msg += "\n\nProcreate 5 及以上版本可以直接打开 Photoshop 的 .abr 笔刷文件。"
+            msg += "\n\nProcreate 5 and later can open Photoshop .abr files directly."
         return InstallResult(ok=True, message=msg, files=copied)
 
     def is_running(self, inst: AppInstall) -> bool:

@@ -44,21 +44,21 @@ ASSET_DIRS: dict[str, tuple[str, ...]] = {
     "papertex": ("papertex",),
 }
 ASSET_LABELS = {
-    "scatter": "散布形状", "brshape": "笔刷形状", "blotmap": "渗化形态", "bristle": "鬃毛形态",
-    "brushtex": "笔刷纹理", "papertex": "纸张纹理",
+    "scatter": "Scatter shape", "brshape": "Brush shape", "blotmap": "Bleed shape", "bristle": "Bristle shape",
+    "brushtex": "Brush texture", "papertex": "Paper texture",
 }
 TEXTURE_KINDS = ("brushtex", "papertex")
 FOMCAT = {1: "blotmap", 2: "bristle", 3: "brshape", 4: "scatter"}
 FOMCAT_ID = {v: k for k, v in FOMCAT.items()}
-TOOL_CATEGORIES = {"nrm": "普通", "ink": "墨水", "shp": "形状"}
+TOOL_CATEGORIES = {"nrm": "Normal", "ink": "Ink", "shp": "Shape"}
 TOOL_LABELS = {
-    "pencil": "铅笔", "airbrush": "喷枪", "brush": "画笔", "water": "水彩笔", "marker": "马克笔",
-    "eraser": "橡皮擦", "selpen": "选区笔", "selers": "选区擦", "bucket": "油漆桶", "gradation": "渐变",
-    "blur": "模糊", "effpen": "特效笔", "scatter": "散布", "smudge": "涂抹", "binpen": "二值笔",
-    "dotpen": "像素画", "biners": "二值橡皮擦", "bselpen": "选区笔", "bselers": "选区擦", "inkpen": "钢笔",
-    "inkers": "修正液", "inkchg": "修改线", "inkcurv": "曲线", "inkline": "折线", "inkprs": "笔压",
-    "binkpen": "钢笔", "binkers": "修正液", "binkchg": "修改线", "binkcurv": "曲线", "binkline": "折线",
-    "shapecol": "改颜色", "pathedit": "编辑路径", "pathplot": "创建路径",
+    "pencil": "Pencil", "airbrush": "Airbrush", "brush": "Brush", "water": "Watercolor", "marker": "Marker",
+    "eraser": "Eraser", "selpen": "Select", "selers": "Deselect", "bucket": "Bucket", "gradation": "Gradient",
+    "blur": "Blur", "effpen": "Effect pen", "scatter": "Scatter", "smudge": "Smudge", "binpen": "Binary pen",
+    "dotpen": "Pixel art", "biners": "Binary eraser", "bselpen": "Select", "bselers": "Deselect", "inkpen": "Pen",
+    "inkers": "Correction fluid", "inkchg": "Modify line", "inkcurv": "Curve", "inkline": "Polyline", "inkprs": "Pressure",
+    "binkpen": "Pen", "binkers": "Correction fluid", "binkchg": "Modify line", "binkcurv": "Curve", "binkline": "Polyline",
+    "shapecol": "Change color", "pathedit": "Edit path", "pathplot": "Create path",
 }
 ERASER_TOOLS = {"eraser", "biners", "inkers", "binkers"}
 NON_PAINT_TOOLS = {"selpen", "selers", "bselpen", "bselers", "inkchg", "binkchg", "inkprs"}
@@ -67,11 +67,11 @@ MODSTR = 1836216174  # constant found in every tool parameter section
 
 # Build dates (from history.txt) that introduced the features this codec reads/writes.
 FEATURES: list[tuple[str, str, str]] = [
-    ("2016-01-19", "bristle", "鬃毛形态参数"),
-    ("2018-09-17", "scatter_shape", "散布形状（scatter 文件夹）"),
-    ("2019-05-18", "scatter_tool", "散布工具、特效笔、笔刷形状（brshape）"),
-    ("2019-07-28", "brshape_angle", "笔刷形状的角度/角度抖动"),
-    ("2020-01-07", "custool", "自定义工具文件（custool）和“文档\\SYSTEMAX Software Development\\SAIv2\\settings”设置目录"),
+    ("2016-01-19", "bristle", "Bristle settings"),
+    ("2018-09-17", "scatter_shape", "Scatter shapes (scatter folder)"),
+    ("2019-05-18", "scatter_tool", "Scatter, effect pen and brush shapes (brshape)"),
+    ("2019-07-28", "brshape_angle", "Shape angle and jitter"),
+    ("2020-01-07", "custool", "Custom tools (custool) and Documents/SYSTEMAX Software Development/SAIv2/settings"),
 ]
 FEATURE_BUILD = {key: build for build, key, _ in FEATURES}
 FEATURE_TEXT = {key: text for _, key, text in FEATURES}
@@ -153,40 +153,40 @@ def ratio_to_roundness(v: str) -> float:
 
 # (key, label, range text, default) -- the comment style mirrors the files shipped with SAI2.
 _INI_DOC = {
-    "Opacity": ("浓度", "0 ～ 100", "100"),
-    "AngleControl": ("角度控制", "0 ... 无 / 1 ... 自动 / 2 ... 笔杆方向", "1"),
-    "Angle": ("角度", "-180 ～ +180 (角度)", "0"),
-    "AngleJitter": ("角度抖动", "0 ～ 100 (%)", "0"),
-    "Scaling": ("倍率", "0 ～ 200 (%)", "100"),
-    "ShapeSize": ("图案大小", "1 ～ 5000 (px)", "100"),
-    "SizeJitter": ("大小抖动", "0 ～ 100 (%)", "0"),
-    "Spacing": ("间距", "0 ～ 1000 (%)；笔刷形状为 0 ～ 50", "25"),
-    "Scattering": ("散布", "0 ～ 1000 (%)；笔刷形状为 0 ～ 50", "0"),
-    "WxHRatio": ("W:H (纵横比)", "100:1 ～ 100:100 ～ 1:100", "100:100"),
-    "WxHJitter": ("WH抖动 (纵横比抖动)", "0 ～ 100 (%)", "0"),
-    "Count": ("计数", "1 ～ 20", "1"),
-    "CountJitter": ("计数抖动", "0 ～ 100 (%)", "0"),
-    "AllDirScattering": ("往全方向散布", "0 ... 仅与笔画方向直交 / 1 ... 全方向", "0"),
-    "GaussianDistribution": ("高斯分布", "0 ... 均匀 / 1 ... 离光标越远密度越低", "0"),
-    "AbsoluteSize": ("绝对大小", "0 ... 画笔大小×倍率 / 1 ... 使用“图案大小”", "0"),
-    "IntegerPosition": ("整数坐标", "0 / 1", "0"),
-    "HighQualitySampling": ("高品质缩小", "0 ... 速度优先 / 1 ... 品质优先", "0"),
-    "ColJitter": ("前景色到背景色的抖动", "0 ～ 100 (%)", "0"),
-    "HueJitter": ("色相抖动", "0 ～ 100 (%)", "0"),
-    "SaturationJitter": ("饱和度抖动", "0 ～ 100 (%)", "0"),
-    "BrightnessJitter": ("亮度抖动", "0 ～ 100 (%)", "0"),
-    "ApplyToEachShape": ("应用到每一个形状", "0 ... 每个笔画 / 1 ... 每一个形状", "0"),
+    "Opacity": ("Density", "0 ～ 100", "100"),
+    "AngleControl": ("Angle control", "0 Off / 1 Auto / 2 Pen direction", "1"),
+    "Angle": ("Angle", "-180 to +180 degrees", "0"),
+    "AngleJitter": ("Angle jitter", "0 ～ 100 (%)", "0"),
+    "Scaling": ("Scale", "0 ～ 200 (%)", "100"),
+    "ShapeSize": ("Pattern size", "1 ～ 5000 (px)", "100"),
+    "SizeJitter": ("Size jitter", "0 ～ 100 (%)", "0"),
+    "Spacing": ("Spacing", "0 to 1000% (0 to 50 for brush shapes)", "25"),
+    "Scattering": ("Scatter", "0 to 1000% (0 to 50 for brush shapes)", "0"),
+    "WxHRatio": ("Aspect ratio (W:H)", "100:1 ～ 100:100 ～ 1:100", "100:100"),
+    "WxHJitter": ("Aspect ratio jitter", "0 ～ 100 (%)", "0"),
+    "Count": ("Count", "1 ～ 20", "1"),
+    "CountJitter": ("Count jitter", "0 ～ 100 (%)", "0"),
+    "AllDirScattering": ("Scatter in all directions", "0 Perpendicular / 1 All directions", "0"),
+    "GaussianDistribution": ("Gaussian distribution", "0 Uniform / 1 Density decreases with distance", "0"),
+    "AbsoluteSize": ("Absolute size", "0 Brush size × scale / 1 Pattern size", "0"),
+    "IntegerPosition": ("Integer coordinates", "0 / 1", "0"),
+    "HighQualitySampling": ("High-quality downsampling", "0 Speed / 1 Quality", "0"),
+    "ColJitter": ("Foreground to background jitter", "0 ～ 100 (%)", "0"),
+    "HueJitter": ("Hue jitter", "0 ～ 100 (%)", "0"),
+    "SaturationJitter": ("Saturation jitter", "0 ～ 100 (%)", "0"),
+    "BrightnessJitter": ("Brightness jitter", "0 ～ 100 (%)", "0"),
+    "ApplyToEachShape": ("Apply per shape", "0 Per stroke / 1 Per shape", "0"),
 }
 
 
 def format_ini(values: dict[str, str]) -> str:
     """Write a shape INI in SAI2's own layout (UTF-8, LF, tab indented, commented)."""
-    lines = [";", "; 初始参数（由 brush-bridge 生成）", ";", "[Parameters]", ""]
+    lines = [";", "; Default settings generated by Brush Bridge", ";", "[Parameters]", ""]
     for key, value in values.items():
         label, rng, default = _INI_DOC.get(key, (key, "", ""))
         lines += ["\t;", f"\t; [{label}]", "\t;"]
         if rng:
-            lines += [f"\t;    值的设置范围：{rng}", "\t;", f"\t;    ※ 选项不存在时默认值为 {default}。", "\t;"]
+            lines += [f"\t;    Range: {rng}", "\t;", f"\t;    Default: {default}", "\t;"]
         lines += [f"\t{key} = {value}", ""]
     return "\n".join(lines) + "\n"
 
@@ -542,7 +542,7 @@ def _apply_shape_params(b: Brush, p: dict[str, float], kind: str) -> None:
     anc = int(p.get("AngleControl", 1))
     b.angle_follow_stroke = anc == 1
     if anc == 2:
-        b.warn("SAI2 的角度控制“笔杆方向”在其他软件中可能不受支持。")
+        b.warn("Other apps may lack SAI2 pen direction control.")
     b.angle = float(p.get("Angle", 0))
     b.angle_jitter = _clamp(p.get("AngleJitter", 0) / 100, 0, 1)
     b.size_dynamic.jitter = _clamp(p.get("SizeJitter", 0) / 100, 0, 1)
@@ -570,7 +570,7 @@ def brush_from_asset(path: Path, kind: Optional[str] = None, asset: Optional[Ass
     asset_only = kind not in ("scatter", "brshape")
     if kind in TEXTURE_KINDS or kind == "blotmap":
         b.texture = Texture(image=a.image, name=a.name)
-        b.notes.append(f"这是 SAI2 的{ASSET_LABELS[kind]}，不是完整的笔刷。")
+        b.notes.append(f"This SAI2 asset ({ASSET_LABELS[kind]}) is only part of a brush.")
     else:
         b.tips = [a.image]
         p = {k: ini_number(a.ini or {}, k, 0) for k in _INI_DOC if a.ini and k in a.ini}
@@ -582,7 +582,7 @@ def brush_from_asset(path: Path, kind: Optional[str] = None, asset: Optional[Ass
             b.size_px = _clamp(max(a.image.size) * p.get("Scaling", 100) / 100, 1, 5000)
         else:  # bristle
             b.size_px = float(max(a.image.size))
-            b.warn("SAI2 的鬃毛形态已近似为笔尖图案（毛的散开、方向等效果无法转换）。")
+            b.warn("Approximated SAI2 bristles as a tip without spread or direction.")
     b.source = BrushSource(app="sai2", format="sai2", version=kind, path=str(path),
                            native={"sai2_assets": {"tex" if asset_only and kind != "bristle" else "fom": a},
                                    "sai2_asset_only": asset_only})
@@ -629,7 +629,7 @@ def brush_from_tool(path: Path, sections: Optional[list[Section]] = None, roots:
             b.tips = [a.image]
         else:
             if fomnam:
-                b.warn(f"找不到{ASSET_LABELS[kind]}“{fomnam}”，已改用圆形笔尖。")
+                b.warn(f"Missing {ASSET_LABELS[kind]} {fomnam}. Used a round tip.")
         shape = {ini: num(k) for k, ini in TOOL_TO_INI.items() if k in params}
         if "scatden" in params:
             shape["Opacity"] = num("scatden", 100)
@@ -647,7 +647,7 @@ def brush_from_tool(path: Path, sections: Optional[list[Section]] = None, roots:
             if a:
                 assets["fom"] = a
                 b.tips = [a.image]
-            b.warn("SAI2 的鬃毛形态已近似为笔尖图案（毛的散开、方向等效果无法转换）。")
+            b.warn("Approximated SAI2 bristles as a tip without spread or direction.")
     b.min_size_px = b.size_px * _clamp(num("minsize", 0), 0, 100) / 100
     if num("szprsf"):
         b.size_dynamic.pressure = _clamp(1 - num("minsize", 0) / 100, 0, 1)
@@ -663,7 +663,7 @@ def brush_from_tool(path: Path, sections: Optional[list[Section]] = None, roots:
             b.texture = Texture(image=a.image, name=texnam, scale=max(0.01, num("texscl", 100) / 100),
                                 depth=_clamp(num("texval", 95) / 100, 0, 1), invert=bool(num("texinvf")))
         else:
-            b.warn(f"找不到笔刷纹理“{texnam}”，已忽略纹理。")
+            b.warn(f"Missing texture {texnam}. Texture skipped.")
     if kind == "blotmap":
         a = asset("blotmap", fomnam)
         if a:
@@ -671,9 +671,9 @@ def brush_from_tool(path: Path, sections: Optional[list[Section]] = None, roots:
             if b.texture is None:
                 b.texture = Texture(image=a.image, name=fomnam, scale=max(0.01, num("blotscl", 100) / 100),
                                     depth=_clamp(num("blotval", 50) / 100, 0, 1), invert=bool(num("blotinvf")))
-                b.warn("SAI2 的“渗化”笔刷形态已近似为纹理。")
+                b.warn("Approximated SAI2 bleed as texture.")
             else:
-                b.warn("SAI2 的“渗化”笔刷形态无法与纹理同时转换，已忽略渗化。")
+                b.warn("Kept the texture and skipped SAI2 bleed.")
 
     if tid in WET_TOOLS:
         blend, dil, persist = num("blend", 0), num("dilution", 0), num("persist", 0)
@@ -683,9 +683,9 @@ def brush_from_tool(path: Path, sections: Optional[list[Section]] = None, roots:
     if tid.startswith("bin") or tid in ("dotpen", "bselpen", "bselers"):
         b.antialias = False
     if tid in ("blur", "smudge"):
-        b.warn(f"SAI2 的“{TOOL_LABELS[tid]}”工具在其他软件中没有对应的笔刷，已按普通笔刷转换。")
+        b.warn(f"Converted SAI2 {TOOL_LABELS[tid]} to a standard brush.")
     if tid.startswith(("ink", "bink")):
-        b.warn("这是 SAI2 钢笔图层（矢量）工具，已按普通笔刷转换。")
+        b.warn("Converted the SAI2 vector tool to a standard brush.")
     b.source = BrushSource(app="sai2", format="sai2", version="custool", path=str(path),
                            native={"sai2_sections": copy.deepcopy(sections), "sai2_tid": tid,
                                    "sai2_category": path.parent.name, "sai2_assets": assets})
@@ -843,17 +843,17 @@ def compose_tool(b: Brush, mode: str, fom: Optional[str], tex: Optional[str], te
 
 def _write_warnings(b: Brush, mode: str) -> None:
     if len(b.tips) > 1:
-        b.warn("SAI2 每个笔刷只能有一个形状，已只使用第一个笔尖。")
+        b.warn("SAI2 supports one shape. Used the first tip.")
     if b.dual is not None:
-        b.warn("SAI2 不支持双重画笔，已忽略。")
+        b.warn("SAI2 does not support dual brushes. Skipped.")
     if b.blend_mode not in ("normal", ""):
-        b.warn(f"SAI2 笔刷不支持混合模式“{b.blend_mode}”，已改为正常。")
+        b.warn(f"Replaced unsupported SAI2 blend mode {b.blend_mode} with Normal.")
     if any(d.tilt > 0 or d.velocity > 0 for d in (b.size_dynamic, b.opacity_dynamic, b.flow_dynamic)):
-        b.warn("SAI2 只支持笔压，倾斜和速度动态已忽略。")
+        b.warn("SAI2 supports pressure only. Skipped tilt and speed.")
     if mode == "scatter" and b.wet.enabled:
-        b.warn("SAI2 的散布工具不支持混色，已忽略湿画效果。")
+        b.warn("Skipped wet mixing for SAI2 Scatter.")
     if mode == "brshape" and (b.scatter > 0.5 or b.spacing > 0.5):
-        b.warn("SAI2 笔刷形状的间距/散布最大 50%，已截断。")
+        b.warn("Limited SAI2 spacing and scatter to 50%.")
     b.warn_extras("SAI2")
 
 
@@ -968,16 +968,16 @@ def export_brushes(brushes: list[Brush], root: Path, *, tools_dir: Optional[Path
                         t_asset = Asset("brushtex", t_asset.name, t_asset.image, None, t_asset.bmp_bytes)
                     else:
                         img, tex_factor = prepare_texture(b.texture.image)
-                        t_asset = Asset("brushtex", b.texture.name or f"{b.name} 纹理", img)
+                        t_asset = Asset("brushtex", b.texture.name or f"{b.name} texture", img)
                     tex = aw.put(t_asset)
                     res.assets.append(("brushtex", tex))
                 memo = "brush-bridge"
                 if b.source.app and b.source.app != "sai2":
-                    memo += f" 转换自 {b.source.app}"
+                    memo += f" Converted from {b.source.app}"
                 sections = compose_tool(b, mode, fom, tex, tex_factor, memo)
         except Exception as e:
             log.exception("SAI2 export %s", b.name)
-            res.skipped.append(f"{b.name}：{e}")
+            res.skipped.append(f"{b.name}: {e}")
             continue
         if tools_dir is None:
             continue
@@ -1053,21 +1053,7 @@ def register_tools(cat_dir: Path, tool_ids: list[int], group_name: str) -> tuple
     return changed, backups
 
 
-README_TEXT = """SAI2 笔刷包（由 brush-bridge 生成）
-
-手动安装方法：
-1. 关闭 SAI2。
-2. 打开 SAI2 的设置文件夹：
-   文档\\SYSTEMAX Software Development\\SAIv2\\settings
-   （2020-01-07 之前的旧版 SAI2：sai2.exe 所在的文件夹）
-3. 把本包里的 scatter、brushfom、brushtex 文件夹复制进去（合并文件夹，不要覆盖同名文件）。
-4. 启动 SAI2：
-   - 散布形状：在“散布”工具或画笔的“笔刷形态”下拉列表中选择；
-   - 笔刷形状：在画笔/水彩笔的“笔刷形态”下拉列表中选择；
-   - 笔刷纹理：在“笔刷纹理”下拉列表中选择。
-custool 文件夹里是对应的自定义工具参数。它们需要登记到工具组里才会显示，
-建议使用 brush-bridge 的“安装到 SAI2”功能自动完成（会先备份原文件）。
-"""
+README_TEXT = "SAI2 brush pack generated by Brush Bridge\n\n1. Close SAI2.\n2. Open Documents/SYSTEMAX Software Development/SAIv2/settings (for builds before 2020-01-07, open the folder containing sai2.exe).\n3. Merge scatter, brushfom and brushtex into that folder without overwriting existing files.\n4. Start SAI2. Choose scatter shapes in Scatter, brush shapes in Brush or Watercolor, and textures in Brush Texture.\n\nRegister custool files in a tool group. Brush Bridge can install them automatically after backing up existing settings.\n"
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1090,9 +1076,9 @@ def _gray_problem(path: Path) -> Optional[str]:
                 pal = im.getpalette()[:768]
                 if all(pal[i] == pal[i + 1] == pal[i + 2] for i in range(0, len(pal), 3)):
                     return None
-            return f"图片是 {im.mode} 模式，SAI2 只能读取 8 位灰度 BMP。"
+            return f"Image mode is {im.mode}. SAI2 requires an 8-bit grayscale BMP."
     except Exception:
-        return "无法读取该 BMP 图片。"
+        return "Cannot read this BMP image."
 
 
 def _fix_to_gray(src: Path, out_dir: Path) -> list[Path]:
@@ -1113,7 +1099,7 @@ def _fix_to_gray(src: Path, out_dir: Path) -> list[Path]:
 @register_codec
 class Sai2Codec(FormatCodec):
     id = "sai2"
-    name = "SAI2 笔刷 (.saitdat / 笔刷形状 BMP+INI)"
+    name = "SAI2 brushes (.saitdat / BMP+INI)"
     extensions = (".saitdat", ".bmp", ".ini")
     can_read = True
     can_write = True
@@ -1142,7 +1128,7 @@ class Sai2Codec(FormatCodec):
             return None
         feats = {"custool"} if tools else {"scatter_shape"}
         return FileInfo(path=path, format_id=self.id, format_name=self.name, version="settings",
-                        brush_count=-1, details={"自定义工具": str(tools), "形状": str(shapes),
+                        brush_count=-1, details={"Custom tool": str(tools), "Shape": str(shapes),
                                                  "min_build": required_build(feats)})
 
     def _sniff_tool(self, path: Path) -> Optional[FileInfo]:
@@ -1162,16 +1148,16 @@ class Sai2Codec(FormatCodec):
             feats.add("scatter_tool")
         info = FileInfo(path=path, format_id=self.id, format_name=self.name, version="custool",
                         brush_count=1 if is_brush else 0,
-                        details={"工具": TOOL_LABELS.get(tid, tid), "名称": str(hdr.get("name", "")),
-                                 "分类": TOOL_CATEGORIES.get(path.parent.name, path.parent.name),
+                        details={"Tool": TOOL_LABELS.get(tid, tid), "Name": str(hdr.get("name", "")),
+                                 "Category": TOOL_CATEGORIES.get(path.parent.name, path.parent.name),
                                  "min_build": required_build(feats)})
         if not is_brush:
-            info.problems.append(f"这是 SAI2 的“{TOOL_LABELS.get(tid, tid)}”工具，不是笔刷。")
+            info.problems.append(f"The SAI2 {TOOL_LABELS.get(tid, tid)} tool is not a brush.")
         if p.get("fomcat") in (1, 2, 3, 4) or p.get("texcat"):
             roots = _resolve_roots(path)
             kind = FOMCAT.get(p.get("fomcat", 0))
             if kind and p.get("fomnam") and not find_asset(roots, kind, str(p["fomnam"])):
-                info.problems.append(f"缺少{ASSET_LABELS[kind]}“{p['fomnam']}”（应位于设置文件夹中）。")
+                info.problems.append(f"Missing {ASSET_LABELS[kind]} {p['fomnam']} in the settings folder.")
         return info
 
     def _sniff_bmp(self, path: Path) -> Optional[FileInfo]:
@@ -1191,7 +1177,7 @@ class Sai2Codec(FormatCodec):
             feats = {"bristle"}
         info = FileInfo(path=path, format_id=self.id, format_name=self.name, version=kind,
                         brush_count=1 if kind in ("scatter", "brshape", "bristle") else 0,
-                        details={"类型": ASSET_LABELS[kind], "参数文件": "有" if has_ini else "无",
+                        details={"Type": ASSET_LABELS[kind], "Parameter file": "Yes" if has_ini else "No",
                                  "min_build": required_build(feats)})
         if kind != "bristle":
             prob = _gray_problem(path)
@@ -1201,7 +1187,7 @@ class Sai2Codec(FormatCodec):
         if kind in TEXTURE_KINDS:
             with Image.open(path) as im:
                 if im.size != (TEXTURE_SIZE, TEXTURE_SIZE):
-                    info.problems.append(f"纹理尺寸为 {im.size[0]}x{im.size[1]}，SAI2 的纹理应为 512x512。")
+                    info.problems.append(f"Texture is {im.size[0]}x{im.size[1]}. SAI2 expects 512x512.")
         return info
 
     def read(self, path: Path) -> list[Brush]:
@@ -1232,7 +1218,7 @@ class Sai2Codec(FormatCodec):
         folder.mkdir(parents=True, exist_ok=True)
         res = export_brushes(brushes, folder, tools_dir=folder / "custool" / "nrm",
                              prefer_native=options.get("prefer_native", True))
-        readme = folder / "安装说明.txt"
+        readme = folder / "Installation.txt"
         readme.write_text(README_TEXT, encoding="utf-8")
         return res.files + [readme]
 
@@ -1242,13 +1228,13 @@ class Sai2Codec(FormatCodec):
         need, have = info.details.get("min_build", ""), build_date(app_version)
         if need and have and have < need:
             feats = [FEATURE_TEXT[k] for b, k, _t in FEATURES if have < b <= need]
-            return (f"需要 SAI2 {need} 或更新的版本（当前为 {have}），旧版本不支持："
-                    f"{'、'.join(feats)}。请到官网 https://www.systemax.jp/sai/ 下载最新版。")
+            return (f"Requires SAI2 {need} or later. Version {have} lacks support for "
+                    f"{', '.join(feats)}. Download the latest version at https://www.systemax.jp/sai/")
         return None
 
 
 def _gray_fix() -> Fix:
-    return Fix(title="转换为 8 位灰度 BMP", description="生成 SAI2 能读取的 8 位灰度 BMP（保留同名 INI 参数文件）。",
+    return Fix(title="Convert to 8-bit grayscale BMP", description="Create a compatible BMP and keep the matching INI file.",
                apply=_fix_to_gray)
 
 
@@ -1308,9 +1294,9 @@ def list_settings(root: Path, include_textures: bool = True) -> list[BrushRef]:
                     return None
 
             refs.append(BrushRef(name=label, key=f"custool/{cat}/{f.name}",
-                                 group=join_group("自定义工具", cat_label, group),
+                                 group=join_group("Custom tool", cat_label, group),
                                  loader=loader, thumbnail=thumb,
-                                 detail=f"{TOOL_LABELS.get(tid, tid)}工具" + ("" if group else "（未分组）")))
+                                 detail=f"{TOOL_LABELS.get(tid, tid)} tool" + ("" if group else "(Ungrouped)")))
     kinds = ["scatter", "brshape", "bristle", "blotmap"] + (list(TEXTURE_KINDS) if include_textures else [])
     for kind in kinds:
         for d in asset_dirs(root, kind):
@@ -1318,7 +1304,7 @@ def list_settings(root: Path, include_textures: bool = True) -> list[BrushRef]:
                 continue
             for f in sorted(d.glob("*.bmp")):
                 rel = f.relative_to(root).as_posix()
-                refs.append(BrushRef(name=f.stem, key=rel, group=join_group("素材", ASSET_LABELS[kind]),
+                refs.append(BrushRef(name=f.stem, key=rel, group=join_group("Asset", ASSET_LABELS[kind]),
                                      loader=(lambda f=f, k=kind: brush_from_asset(f, k)), thumbnail=_thumb(f, kind),
-                                     detail=ASSET_LABELS[kind] + ("（含参数 INI）" if f.with_suffix(".ini").is_file() else "")))
+                                     detail=ASSET_LABELS[kind] + (" (includes INI settings)" if f.with_suffix(".ini").is_file() else "")))
     return refs

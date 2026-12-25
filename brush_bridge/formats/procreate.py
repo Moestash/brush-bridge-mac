@@ -400,7 +400,7 @@ _BUNDLED_SHAPE_HINTS = (
 )
 
 
-_LIBRARY_TIP = f"（如有该素材原图，可放入「{default_library_dir()}」文件夹后重新转换，即可使用原图。）"
+_LIBRARY_TIP = f" Place the original image in {default_library_dir()} and convert again to use it."
 
 
 def _bundled_shape_hint(path: str) -> Optional[tuple[float, float]]:
@@ -592,14 +592,14 @@ def _read_archive(zf: zipfile.ZipFile, e: _Entry) -> tuple[bytes, dict[str, Any]
 def _version_label(params: dict[str, Any]) -> tuple[str, str]:
     """(short version, human description) estimated from the archive's key set."""
     if "attackRollParameters" in params or "shapeRollMode" in params:
-        return "5.4+", "Procreate 5X 新版（含 Apple Pencil Pro 笔杆旋转参数，约 2024 年起）"
+        return "5.4+", "Procreate 5X (Apple Pencil Pro barrel roll, circa 2024 onward)"
     if "metallicAmount" in params or "hoverFill" in params:
-        return "5.2+", "Procreate 5.2 及以上（含 3D 绘画参数，约 2021 年起）"
+        return "5.2+", "Procreate 5.2+ (3D painting, circa 2021 onward)"
     if int(_f(params, "version", 0)) >= 2:
-        return "5", "Procreate 5 / 5X（约 2019–2021 年）"
+        return "5", "Procreate 5 / 5X (circa 2019–2021)"
     if "version" not in params:
-        return "?", "未知（缺少版本字段，可能由第三方工具生成）"
-    return "4", "Procreate 4 或更早"
+        return "?", "Unknown (missing version, possibly third-party)"
+    return "4", "Procreate 4 or earlier"
 
 
 # ---------------------------------------------------------------------------------------------
@@ -625,18 +625,18 @@ def params_to_brush(p: dict[str, Any], *, shape: Optional[Image.Image], grain: O
         approx = builtin_shape(bundled_shape) if hint is None else None
         if approx is not None:
             br.tips = [approx]
-            br.warn(f"该笔刷使用了 Procreate 内置形状「{bundled_shape}」，文件中不包含该图像，"
-                    f"已用程序生成的同类近似图像代替。{_LIBRARY_TIP}")
+            br.warn(f"Built-in Procreate shape {bundled_shape} is absent from the file. "
+                    f"Generated a similar shape.{_LIBRARY_TIP}")
             hint = (1.0, 1.0)
         elif hint is None:
-            br.warn(f"该笔刷使用了 Procreate 内置形状「{bundled_shape}」，文件中不包含该图像，已用圆形笔尖代替。"
+            br.warn(f"Missing built-in Procreate shape {bundled_shape}. Used a round tip."
                     f"{_LIBRARY_TIP}")
             hint = (0.8, 1.0)
         elif bundled_shape:
-            br.warn(f"该笔刷使用了 Procreate 内置形状「{bundled_shape}」，已用近似的圆形笔尖代替。")
+            br.warn(f"Approximated Procreate shape {bundled_shape} with a round tip.")
         br.hardness, br.roundness = hint
     if p.get("shapeInverted") and shape is None:
-        br.warn("Procreate 的“反转形状”无法应用到内置形状，已忽略。")
+        br.warn("Skipped inversion of a built-in Procreate shape.")
 
     # --- size / spacing / shape behaviour -----------------------------------------------------
     max_s = max(_f(p, "maxSize", 1.0), 1e-6)
@@ -654,10 +654,10 @@ def params_to_brush(p: dict[str, Any], *, shape: Optional[Image.Image], grain: O
     rot = _f(p, "shapeRotation")
     br.angle_follow_stroke = rot >= 0.5
     if 0.01 < abs(rot) < 0.99:
-        br.warn(f"Procreate 的形状“旋转”为 {round(rot * 100)}%（部分跟随笔画方向），已近似为"
-                f"{'跟随' if br.angle_follow_stroke else '不跟随'}笔画方向。")
+        br.warn(f"Approximated Procreate shape rotation ({round(rot * 100)}%) by "
+                f"{'following' if br.angle_follow_stroke else 'ignoring'} stroke direction.")
     elif rot <= -0.99:
-        br.warn("Procreate 的形状“旋转”为 -100%（反向跟随笔画），已近似为不跟随。")
+        br.warn("Disabled direction tracking for reverse rotation (-100%).")
     br.angle_jitter = _clamp(_f(p, "shapeScatter"), 0.0, 1.0)
     br.count = max(1, int(round(_f(p, "shapeCount") * 16)))
     br.count_jitter = _clamp(_f(p, "shapeCountJitter"))
@@ -669,19 +669,19 @@ def params_to_brush(p: dict[str, Any], *, shape: Optional[Image.Image], grain: O
     def signed(key: str, label: str) -> float:
         v = _f(p, key)
         if v < -0.01:
-            br.warn(f"Procreate 的“{label}”为负值（反向作用），已按正向近似。")
+            br.warn(f"Approximated negative Procreate {label} with a positive value.")
         return _clamp(abs(v))
 
-    br.size_dynamic = Dynamic(pressure=signed("dynamicsPressureSize", "压力-大小"),
+    br.size_dynamic = Dynamic(pressure=signed("dynamicsPressureSize", "Pressure to size"),
                               tilt=_clamp(_f(p, "dynamicsTiltSize")),
-                              velocity=signed("dynamicsSpeedSize", "速度-大小"),
+                              velocity=signed("dynamicsSpeedSize", "Speed to size"),
                               jitter=_clamp(_f(p, "dynamicsJitterSize")),
                               pressure_curve=_curve(p, "dynamicsPressureSizeCurve"))
     br.opacity_dynamic = Dynamic(pressure=_clamp(_f(p, "dynamicsPressureOpacityTransfer")),
                                  tilt=_clamp(_f(p, "dynamicsTiltOpacity")),
-                                 velocity=signed("dynamicsSpeedOpacity", "速度-不透明度"),
+                                 velocity=signed("dynamicsSpeedOpacity", "Speed to opacity"),
                                  jitter=_clamp(_f(p, "dynamicsJitterOpacity")))
-    br.flow_dynamic = Dynamic(pressure=signed("dynamicsPressureOpacity", "压力-流量"),
+    br.flow_dynamic = Dynamic(pressure=signed("dynamicsPressureOpacity", "Pressure to flow"),
                               pressure_curve=_curve(p, "dynamicsPressureOpacityCurve"))
 
     # Bleed thins the paint (lighter, broken edges) at low pressure / when tilted; gradation fades the
@@ -694,7 +694,7 @@ def params_to_brush(p: dict[str, Any], *, shape: Optional[Image.Image], grain: O
     if bleed_t > 0.001:
         br.flow_dynamic.tilt = _clamp(max(br.flow_dynamic.tilt, bleed_t))
     if bleed_p > 0.001 or bleed_t > 0.001:
-        br.warn("Procreate 的“渗流/渐变”（压力、倾斜）已近似为“流量（浓度）随压力/倾斜变化”。")
+        br.warn("Mapped Procreate bleed and gradation to pressure and tilt flow controls.")
 
     # Wet edges / burnt edges -> edge effect (CSP "watercolor edge")
     wet_e = _clamp(_f(p, "wetEdgesAmount"))
@@ -723,8 +723,8 @@ def params_to_brush(p: dict[str, Any], *, shape: Optional[Image.Image], grain: O
         grain = library_image(bundled_grain)
         if grain is None:
             grain = builtin_grain(bundled_grain)
-            br.warn(f"该笔刷使用了 Procreate 内置纹理「{bundled_grain}」，文件中不包含该图像，"
-                    f"已用程序生成的同类近似纹理代替。{_LIBRARY_TIP}")
+            br.warn(f"Built-in Procreate grain {bundled_grain} is absent from the file. "
+                    f"Generated a similar texture.{_LIBRARY_TIP}")
     if grain is not None:
         gimg = _gray_white_paint(grain)
         gmode = int(_f(p, "grainBlendMode", 1))
@@ -755,7 +755,7 @@ def params_to_brush(p: dict[str, Any], *, shape: Optional[Image.Image], grain: O
                            per_tip=False)
     br.color = stamp if stamp.is_active() or not stroke.is_active() else stroke
     if stamp.is_active() and stroke.is_active():
-        br.warn("Procreate 同时设置了“图章颜色抖动”和“笔画颜色抖动”，只保留了图章颜色抖动。")
+        br.warn("Kept stamp color jitter and skipped stroke color jitter.")
     # Colour driven by pressure / tilt. Saturation 100% = white -> saturated and brightness 100% = lighter
     # at light pressure; hue (100% = the whole 360 degree spectrum) and the secondary colour keep the
     # chosen colour at light pressure and shift as the pressure increases. The neutral model stores
@@ -770,11 +770,11 @@ def params_to_brush(p: dict[str, Any], *, shape: Optional[Image.Image], grain: O
         if cv:
             br.color.pressure_curves[ch] = cv
     if br.color.fg_bg_pressure > 1e-4 or br.color.fg_bg_tilt > 1e-4:
-        br.warn("该笔刷会随压力/倾斜混入“辅助颜色”（Procreate 颜色面板右上角第二个色块），"
-                "在目标软件中请同时设置主色和副色（背景色）。")
+        br.warn("Pressure or tilt mixes in Procreate’s secondary color. "
+                "Set both foreground and background colors in the destination app.")
     if abs(_f(p, "dynamicsRollSecondaryColor")) > 1e-3 or any(
             abs(_f(p, f"dynamicsRoll{lb}")) > 1e-3 for lb in ("Hue", "Saturation", "Brightness")):
-        br.warn("Procreate 的“桶形旋转（Apple Pencil Pro）改变颜色”无法转换，已忽略。")
+        br.warn("Skipped Apple Pencil Pro barrel roll color control.")
 
     dilution = _clamp(_f(p, "dynamicsMix"))
     recursive = bool(p.get("renderingRecursiveMixing"))
@@ -785,14 +785,14 @@ def params_to_brush(p: dict[str, Any], *, shape: Optional[Image.Image], grain: O
 
     # --- things the neutral model cannot express ----------------------------------------------
     unsupported = [
-        ("dynamicsBlur", "模糊"), ("dynamicsFalloff", "渐隐（Fall off）"),
-        ("metallicAmount", "3D 金属度"), ("dynamicsPressureMix", "湿混-侵染（Attack）"),
+        ("dynamicsBlur", "Blur"), ("dynamicsFalloff", "Fall off"),
+        ("metallicAmount", "3D metallic"), ("dynamicsPressureMix", "Wet Mix Attack"),
     ]
     for key, label in unsupported:
         if abs(_f(p, key)) > 0.001:
-            br.warn(f"Procreate 的“{label}”效果无法在通用模型中表示，转换到其他软件时会丢失。")
+            br.warn(f"Procreate effect {label} will be lost when converting to other apps.")
     if isinstance(p.get("bundledHeightPath"), str) or isinstance(p.get("bundledMetallicPath"), str):
-        br.warn("该笔刷带有 Procreate 3D 材质（高度/金属/粗糙度）设置，其他软件不支持。")
+        br.warn("Other apps do not support these Procreate 3D material settings.")
 
     if thumb is not None:
         br.preview = _thumb_to_preview(thumb)
@@ -869,7 +869,7 @@ def brush_to_params(br: Brush, *, has_grain: bool) -> dict[str, Any]:
     _set(p, "dynamicsGlazedFlow", _clamp(br.flow, 0.01, 1.0))
     codes = _blend_codes(br.blend_mode)
     if codes is None:
-        br.warn(f"Procreate 不支持混合模式“{br.blend_mode}”，已改为正常。")
+        br.warn(f"Replaced unsupported Procreate blend mode {br.blend_mode} with Normal.")
         codes = (0, 0)
     _set(p, "blendMode", codes[0])
     _set(p, "extendedBlend", codes[1])
@@ -940,15 +940,15 @@ def brush_to_params(br: Brush, *, has_grain: bool) -> dict[str, Any]:
 
     # things Procreate cannot represent
     if len(br.tips) > 1:
-        br.warn(f"Procreate 每个笔刷只能有一个形状，已使用 {len(br.tips)} 个笔尖中的第一个。")
+        br.warn(f"Procreate supports one shape. Used the first of {len(br.tips)} tips.")
     if br.dual is not None:
-        br.warn("Procreate 的笔刷文件不支持双重画笔，已忽略双重画笔部分。")
+        br.warn("Skipped the secondary tip for Procreate export.")
     if br.roundness_jitter > 0:
-        br.warn("Procreate 没有“圆度抖动”，已忽略。")
+        br.warn("Skipped roundness jitter for Procreate.")
     if br.is_eraser:
-        br.warn("Procreate 的笔刷可同时用于绘画和擦除，不再区分橡皮擦。")
+        br.warn("Procreate brushes can paint and erase. Removed the eraser distinction.")
     if br.flow_dynamic.velocity > 0 or br.flow_dynamic.jitter > 0:
-        br.warn("Procreate 的流量只能受压力/倾斜控制，速度/抖动对流量的影响已忽略。")
+        br.warn("Procreate flow supports pressure and tilt only. Skipped speed and jitter.")
     return p
 
 
@@ -1094,7 +1094,7 @@ def _attach_combined(zf: zipfile.ZipFile, e: _Entry, names: set[str], params: di
     try:
         sp, _chains = unarchive(zf.read(e.prefix + SUB_ARCHIVE))
     except Exception:  # noqa: BLE001
-        br.warn("该笔刷是 Procreate 组合笔刷，但第二个笔刷无法读取，已只转换主笔刷。")
+        br.warn("Unreadable second Procreate brush. Converted only the primary brush.")
         return
     if not isinstance(sp, dict):
         return
@@ -1104,8 +1104,8 @@ def _attach_combined(zf: zipfile.ZipFile, e: _Entry, names: set[str], params: di
     mode = _BLEND_BY_MODE.get(int(_f(params, "dualBlendMode", 1)), "multiply")
     br.dual = DualTip(image=sub.main_tip(), size_px=sub.size_px, spacing=sub.spacing, scatter=sub.scatter,
                       count=sub.count, mode=_DUAL_MODES.get(mode, "multiply"), name=sub.name or "Sub01")
-    br.warn(f"该笔刷是 Procreate 组合笔刷（组合模式：{mode}），第二个笔刷已转换为“双重笔刷/2 号笔尖”，"
-            "其纹理、动态和颜色设置无法保留，效果为近似。")
+    br.warn(f"Converted the second Procreate brush ({mode}) to a dual tip. "
+            "Its texture, dynamics and color settings will differ.")
 
 
 def _load_entry(zf: zipfile.ZipFile, e: _Entry, path: Path, set_name: str) -> Brush:
@@ -1135,7 +1135,7 @@ def _load_entry(zf: zipfile.ZipFile, e: _Entry, path: Path, set_name: str) -> Br
 @register_codec
 class ProcreateCodec(FormatCodec):
     id = "procreate"
-    name = "Procreate 笔刷 (.brushset/.brush)"
+    name = "Procreate brushes (.brushset/.brush)"
     extensions = (".brushset", ".brush")
     can_read = True
     can_write = True
@@ -1158,10 +1158,10 @@ class ProcreateCodec(FormatCodec):
                 return None
             is_set = any(e.prefix for e in entries) or set_name != ""
             info = FileInfo(path=path, format_id=self.id, format_name=self.name, brush_count=len(entries))
-            info.details["类型"] = "笔刷集 (.brushset)" if is_set else "单个笔刷 (.brush)"
+            info.details["Type"] = "Brush set (.brushset)" if is_set else "Single brush (.brush)"
             if set_name:
-                info.details["笔刷集名称"] = set_name
-            info.details["笔刷数量"] = str(len(entries))
+                info.details["Set name"] = set_name
+            info.details["Brush count"] = str(len(entries))
             versions: dict[str, str] = {}
             archive_versions: set[str] = set()
             missing_shapes: list[str] = []
@@ -1180,30 +1180,30 @@ class ProcreateCodec(FormatCodec):
                 bname = params.get("name") if isinstance(params.get("name"), str) else e.prefix.strip("/")
                 bs, bg = params.get("bundledShapePath"), params.get("bundledGrainPath")
                 if isinstance(bs, str) and e.prefix + SHAPE not in names and not library_has(bs):
-                    missing_shapes.append(f"{bname}（{bs}）")
+                    missing_shapes.append(f"{bname} ({bs})")
                 if (isinstance(bg, str) and bg != BLANK_GRAIN and e.prefix + GRAIN not in names
                         and not library_has(bg)):
-                    missing_grains.append(f"{bname}（{bg}）")
+                    missing_grains.append(f"{bname} ({bg})")
             if versions:
                 rank = ["?", "4", "5", "5.2+", "5.4+"]
                 order = sorted(versions, key=lambda v: rank.index(v) if v in rank else 0)
                 info.version = order[-1]
-                info.details["Procreate 版本（估计）"] = "；".join(versions[k] for k in order)
-                info.details["存档格式"] = "SilicaBrush v" + "/".join(sorted(archive_versions))
+                info.details["Estimated Procreate version"] = "；".join(versions[k] for k in order)
+                info.details["Archive format"] = "SilicaBrush v" + "/".join(sorted(archive_versions))
 
             def listing(items: list[str]) -> str:
-                return "、".join(items[:3]) + (f" 等 {len(items)} 个" if len(items) > 3 else "")
+                return ", ".join(items[:3]) + (f" ({len(items)} total)" if len(items) > 3 else "")
 
             if missing_shapes:
                 info.problems.append(
-                    f"笔刷 {listing(missing_shapes)} 使用 Procreate 内置形状，文件里没有该图像（属于 Procreate 的"
-                    f"版权素材，无法附带）。转换到其他软件时将用程序生成的近似形状或圆形笔尖代替。{_LIBRARY_TIP}")
+                    f"Brushes {listing(missing_shapes)} use built-in Procreate shapes "
+                    f"that cannot be distributed. Conversion uses similar generated shapes or round tips.{_LIBRARY_TIP}")
             if missing_grains:
                 info.problems.append(
-                    f"笔刷 {listing(missing_grains)} 使用 Procreate 内置纹理，文件里没有该图像。"
-                    f"转换到其他软件时将用程序生成的同类近似纹理代替。{_LIBRARY_TIP}")
+                    f"Brushes {listing(missing_grains)} use built-in Procreate grains missing from the file. "
+                    f"Conversion uses similar generated textures.{_LIBRARY_TIP}")
             if broken:
-                info.problems.append(f"有 {broken} 个笔刷的参数文件已损坏，无法读取。")
+                info.problems.append(f"Unreadable brush parameter files: {broken}.")
             return info
 
     def compatibility(self, info: FileInfo, app_id: str, app_version: str) -> Optional[str]:
@@ -1212,7 +1212,7 @@ class ProcreateCodec(FormatCodec):
         nums = [int(x) for x in re.findall(r"\d+", app_version)[:1]] + [0]
         # every Procreate 5.x reads SilicaBrush v2 archives and ignores keys it doesn't know
         if info.version in ("5", "5.2+", "5.4+") and nums[0] < 5:
-            return "该笔刷是 Procreate 5 格式，Procreate 4 及更早版本无法导入。"
+            return "Requires Procreate 5 or later."
         return None
 
     def list_refs(self, path: Path) -> list[BrushRef]:
@@ -1231,13 +1231,13 @@ class ProcreateCodec(FormatCodec):
                 detail = []
                 if e.prefix + GRAIN in names or (isinstance(params.get("bundledGrainPath"), str)
                                                   and params.get("bundledGrainPath") != BLANK_GRAIN):
-                    detail.append("含纹理")
+                    detail.append("Textured")
                 if isinstance(params.get("bundledShapePath"), str) and e.prefix + SHAPE not in names:
-                    detail.append("内置形状")
+                    detail.append("Built-in shape")
                 refs.append(BrushRef(name=nm, key=str(i), group=set_name,
                                      loader=(lambda i=i: self.read_one(path, i)),
                                      thumbnail=(lambda i=i: self._thumb(path, i)),
-                                     detail="，".join(detail)))
+                                     detail=", ".join(detail)))
         return refs
 
     def _thumb(self, path: Path, idx: int) -> Optional[Image.Image]:

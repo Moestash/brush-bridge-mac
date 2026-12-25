@@ -91,24 +91,24 @@ def test_grid_checking_updates_count(qapp, win):
     gui, w = win
     t = w.transfer
     t._show_refs(_refs(20), "file", None)
-    assert t.count.text() == "已选 0 个" and t.go.text() == "开始导入"
+    assert t.count.text() == "0 selected" and t.go.text() == "Import"
 
     # through the model API (what the delegate/view use)
     assert t.proxy.setData(t.proxy.index(2, 0), Qt.Checked, Qt.CheckStateRole)
     assert t.model.checked == {2}
     assert t.proxy.index(2, 0).data(Qt.CheckStateRole) == Qt.Checked
-    assert t.count.text() == "已选 1 个" and "（1）" in t.go.text()
+    assert t.count.text() == "1 selected" and "(1)" in t.go.text()
     t.proxy.setData(t.proxy.index(2, 0), Qt.Unchecked, Qt.CheckStateRole)
-    assert not t.model.checked and t.count.text() == "已选 0 个"
+    assert not t.model.checked and t.count.text() == "0 selected"
 
     # a plain click toggles, a second click un-toggles, shift+click checks the range
     grid = t.grid
     qapp.processEvents()
     centre = lambda r: grid.visualRect(t.proxy.index(r, 0)).center()  # noqa: E731
     QTest.mouseClick(grid.viewport(), Qt.LeftButton, Qt.NoModifier, centre(1))
-    assert t.model.checked == {1} and t.count.text() == "已选 1 个"
+    assert t.model.checked == {1} and t.count.text() == "1 selected"
     QTest.mouseClick(grid.viewport(), Qt.LeftButton, Qt.ShiftModifier, centre(4))
-    assert t.model.checked == {1, 2, 3, 4} and "（4）" in t.go.text()
+    assert t.model.checked == {1, 2, 3, 4} and " (4)" in t.go.text()
     QTest.mouseClick(grid.viewport(), Qt.LeftButton, Qt.NoModifier, centre(3))
     assert t.model.checked == {1, 2, 4}
 
@@ -120,7 +120,7 @@ def test_grid_checking_updates_count(qapp, win):
     assert t.model.checked == {2, 4}
     t.group.select_group(None)
     t._check_all(False)
-    assert not t.model.checked and t.count.text() == "已选 0 个"
+    assert not t.model.checked and t.count.text() == "0 selected"
 
     # the checked state is painted: blue check box in the corner of the cell
     t.model.set_checked([0], True)
@@ -173,7 +173,7 @@ def test_grid_large_library_is_virtualised(qapp, win):
     assert n == 1111 and t.proxy.rowCount() == 5000
     t0 = time.perf_counter()
     t._check_all(True)
-    assert len(t.checked_refs()) == 5000 and t.count.text() == "已选 5000 个"
+    assert len(t.checked_refs()) == 5000 and t.count.text() == "5000 selected"
     t._invert()
     assert not t.checked_refs()
     assert time.perf_counter() - t0 < 0.5
@@ -222,11 +222,11 @@ def test_targets_offer_csp(qapp, win):
     kinds = [(d[0], getattr(d[1], "id", None)) for _, d in items]
     assert ("app", None) in kinds and ("app_direct", None) in kinds
     assert ("codec", "csp") in kinds
-    assert "💾 导出为文件：Clip Studio Paint 笔刷 (.sut)" in [x for x, _ in items]
+    assert "💾 Export as Clip Studio Paint brushes (.sut)" in [x for x, _ in items]
     writable = {c.id for c in convert.writable_codecs()}
     assert {d[1].id for _, d in items if d[0] == "codec"} == writable
     # the artist's choice survives a re-detection (e.g. the refresh after a transfer)
-    i = [x for x, _ in items].index("💾 导出为文件：Clip Studio Paint 笔刷 (.sut)")
+    i = [x for x, _ in items].index("💾 Export as Clip Studio Paint brushes (.sut)")
     t.target.setCurrentIndex(i)
     t.set_detected([DetectedApp(app("csp"), AppInstall("csp", "Clip Studio Paint", "4.0.0"))])
     assert t.target.currentData()[0] == "codec" and t.target.currentData()[1].id == "csp"
@@ -240,12 +240,12 @@ def test_group_tree_nested(qapp, win):
     t._show_refs(refs, "file", None)
     assert not t.group.isHidden()
     root = t.group.topLevelItem(0)
-    assert root.text(0) == "全部笔刷（6）"
+    assert root.text(0) == "All brushes (6)"
     # the app's own order is kept (not sorted), sub groups nest, counts include sub groups
-    assert [root.child(i).text(0) for i in range(root.childCount())] == ["笔刷包（4）", "基础（1）", "未分组（1）"]
+    assert [root.child(i).text(0) for i in range(root.childCount())] == ["笔刷包 (4)", "基础 (1)", "Ungrouped (1)"]
     pack = root.child(0)
-    assert [pack.child(i).text(0) for i in range(pack.childCount())] == ["B（3）", "A（1）"]
-    assert [pack.child(0).child(i).text(0) for i in range(2)] == ["常用（2）", "叠加（1）"]
+    assert [pack.child(i).text(0) for i in range(pack.childCount())] == ["B (3)", "A (1)"]
+    assert [pack.child(0).child(i).text(0) for i in range(2)] == ["常用 (2)", "叠加 (1)"]
 
     t.group.select_group("笔刷包 / B")
     assert sorted(t.proxy.source_rows()) == [0, 2, 5]

@@ -175,7 +175,7 @@ def variant_to_brush(v: dict, node: dict, resolve: ImageResolver, name: str = ""
         b.spacing = max(0.01, _num(v.get("BrushInterval"), 10) / 100)
     else:  # automatic spacing presets (narrow / normal / wide)
         b.spacing = {1: 0.05, 2: 0.1, 3: 0.25}.get(auto, 0.1)
-        b.warn("Clip Studio Paint 的“自动”间隔已按近似的固定间隔转换。")
+        b.warn("Approximated CSP automatic spacing with fixed spacing.")
 
     b.roundness = _clamp(_num(v.get("BrushThickness"), 100) / 100, 0.01)
     if int(v.get("BrushVerticalThicknes") or 0):
@@ -196,7 +196,7 @@ def variant_to_brush(v: dict, node: dict, resolve: ImageResolver, name: str = ""
     else:
         b.blend_mode = COMPOSITE_TO_BLEND.get(comp, "normal")
         if comp not in COMPOSITE_TO_BLEND:
-            b.warn(f"Clip Studio Paint 合成模式 {comp} 没有对应项，已按“通常”处理。")
+            b.warn(f"Replaced CSP blend mode {comp} with Normal.")
 
     # Brush tips
     refs = decode_material_refs(v.get("BrushPatternImageArray")) if int(v.get("BrushUsePatternImage") or 0) else []
@@ -205,7 +205,7 @@ def variant_to_brush(v: dict, node: dict, resolve: ImageResolver, name: str = ""
         if im is not None:
             b.tips.append(thumbnail_to_tip(im))
         else:
-            b.warn(f"笔尖素材“{r.name or r.path}”未找到，已使用圆形笔尖代替。")
+            b.warn(f"Missing tip {r.name or r.path}. Used a round tip.")
     b.flip_x = bool(v.get("BrushPatternReverseHorizontal"))
     b.flip_y = bool(v.get("BrushPatternReverseVertical"))
     b.tip_order = "random" if int(v.get("BrushPatternOrderType") or 0) == ORDER_RANDOM else "sequential"
@@ -251,7 +251,7 @@ def variant_to_brush(v: dict, node: dict, resolve: ImageResolver, name: str = ""
                 per_tip=bool(v.get("TextureForPlot")),
                 depth_dynamic=_dyn(v.get("TextureDensityEffector")))
         else:
-            b.warn(f"纹理素材“{tex_refs[0].name}”未找到，已忽略纹理。")
+            b.warn(f"Missing texture {tex_refs[0].name}. Texture skipped.")
 
     # Dual brush
     if int(v.get("UseDualBrush") or 0):
@@ -356,11 +356,11 @@ def brush_columns(b: Brush) -> dict[str, object]:
     rot = ROT_BASE | (ROT_DIRECTION if b.angle_follow_stroke else 0) | (ROT_RANDOM if b.angle_jitter > 0 else 0)
     spray, area, particle_pct, interval = spray_layout(b.size_px, b.spacing, b.scatter, b.count)
     if area > MAX_BRUSH_SIZE_PX:
-        b.warn(f"笔刷尺寸约 {int(area)} px，超过 Clip Studio Paint 的上限 {MAX_BRUSH_SIZE_PX} px，已设为上限。")
+        b.warn(f"Reduced brush size from about {int(area)} px to the CSP limit of {MAX_BRUSH_SIZE_PX} px.")
         area = MAX_BRUSH_SIZE_PX
     if not spray and b.count > 1:
-        how = "提高流量" if b.spacing >= STAMP_SPACING else "更密的间隔"
-        b.warn(f"每次落笔 {b.count} 个笔尖且没有位置散布，Clip Studio Paint 中已改为用{how}来近似叠加效果。")
+        how = "higher flow" if b.spacing >= STAMP_SPACING else "closer spacing"
+        b.warn(f"Approximated {b.count} overlapping tips per dab in CSP using {how}.")
     flow = stacked_flow(b.flow, b.count) if not spray and b.spacing >= STAMP_SPACING else b.flow
     c: dict[str, object] = {
         "Opacity": int(round(_clamp(b.opacity) * 100)),
@@ -424,9 +424,9 @@ def brush_columns(b: Brush) -> dict[str, object]:
             if abs(shift) < 1e-4:
                 source, shift = "", 0.0
             elif abs(sp) > 1e-4 and abs(st) > 1e-4:
-                b.warn(f"Clip Studio Paint 的颜色变化只能跟随一种输入，"
-                       f"{'色相' if ch == 'hue' else '饱和度' if ch == 'saturation' else '亮度'}"
-                       f"已只保留{'压力' if source == 'pressure' else '倾斜'}的影响。")
+                b.warn(f"CSP allows one input per color setting. "
+                       f"{'Hue' if ch == 'hue' else 'Saturation' if ch == 'saturation' else 'Brightness'}"
+                       f" now responds only to {'pressure' if source == 'pressure' else 'tilt'}.")
             amount, eff = color_channel(down, up, shift, source, col.pressure_curves.get(ch))
             c[f"Brush{stem}Change"] = int(round(max(-1.0, min(1.0, amount)) * unit))
             c[f"Brush{stem}ChangeEffector"] = eff
@@ -436,8 +436,8 @@ def brush_columns(b: Brush) -> dict[str, object]:
         if shift < 1e-4:
             source, shift = "", 0.0
         elif sp > 1e-4 and st > 1e-4:
-            b.warn("Clip Studio Paint 的副色混合只能跟随一种输入，已只保留"
-                   f"{'压力' if source == 'pressure' else '倾斜'}的影响。")
+            b.warn("CSP allows one input for secondary color mixing. Kept only "
+                   f"{'pressure' if source == 'pressure' else 'tilt'}.")
         amount, eff = color_channel(0.0, jit, shift, source, col.pressure_curves.get("fg_bg"))
         c["BrushSubColor"] = int(round(_clamp(amount) * 100))
         c["BrushSubColorEffector"] = eff
@@ -553,7 +553,7 @@ def _paint_nodes(con: sqlite3.Connection) -> list[tuple[S.TreeNode, dict]]:
 @register_codec
 class CspCodec(FormatCodec):
     id = "csp"
-    name = "Clip Studio Paint 子工具 (.sut)"
+    name = "Clip Studio Paint sub tools (.sut)"
     extensions = (".sut",)
     can_read = True
     can_write = True
@@ -586,13 +586,13 @@ class CspCodec(FormatCodec):
         installed = S.installed_schema()
         info.details = {
             "Manager.Version": str(version),
-            "版本推测": S.version_label(version, installed),
-            "Variant 参数列数": str(len(vcols)),
-            "子工具": "、".join(n.name for n, _ in nodes[:5]) or "（无笔刷类子工具）",
-            "嵌入素材数": str(nmat),
+            "Estimated version": S.version_label(version, installed),
+            "Variant columns": str(len(vcols)),
+            "Sub tools": ", ".join(n.name for n, _ in nodes[:5]) or "(no brush sub tools)",
+            "Embedded materials": str(nmat),
         }
         if installed:
-            info.details["已安装的 CSP"] = f"{installed.app_version}（Version {installed.version}）"
+            info.details["Installed CSP"] = f"{installed.app_version} (Version {installed.version})"
             problem = self._problem(version, {c for c, _ in vcols}, {c for c, _ in ncols}, installed)
             if problem:
                 info.problems.append(problem)
@@ -604,11 +604,11 @@ class CspCodec(FormatCodec):
         unknown = sorted((vcols - installed.variant_columns) | (ncols - installed.node_columns))
         if version <= installed.version and not unknown:
             return None
-        msg = f"此子工具由比已安装的 Clip Studio Paint {installed.app_version} 更新的版本导出"
-        msg += f"（文件版本 {version}，已安装版本 {installed.version}）" if version > installed.version else ""
+        msg = f"Created with a newer version than the installed Clip Studio Paint {installed.app_version}"
+        msg += f" (file {version}, installed {installed.version})" if version > installed.version else ""
         if unknown:
-            msg += f"，包含 {len(unknown)} 个旧版不认识的参数（如 {', '.join(unknown[:3])}）"
-        return msg + "，直接导入可能失败或丢失设置。"
+            msg += f" with {len(unknown)} unsupported parameters, including {', '.join(unknown[:3])}"
+        return msg + ". Import may fail or lose settings."
 
     def _downgrade_fix(self, installed: S.Schema) -> Fix:
         def apply(src: Path, out_dir: Path) -> list[Path]:
@@ -617,9 +617,9 @@ class CspCodec(FormatCodec):
             dst = unique_path(out_dir / f"{Path(src).stem}_CSP{installed.app_version or installed.version}.sut")
             return [S.downgrade_sut(Path(src), dst, installed)]
 
-        return Fix(title="转换为旧版 CSP 可读取的格式",
-                   description=f"复制一份子工具文件，删除 Clip Studio Paint {installed.app_version} 不认识的参数并降低版本号；"
-                               "新版本特有的设置会丢失，原文件不会被修改。",
+        return Fix(title="Convert for older CSP versions",
+                   description=f"Create a copy with a lower version and remove parameters unsupported by CSP {installed.app_version}. "
+                               "The copy loses newer settings. The original stays unchanged.",
                    apply=apply)
 
     def compatibility(self, info: FileInfo, app_id: str, app_version: str) -> Optional[str]:
@@ -725,19 +725,19 @@ def build_variant(b: Brush) -> tuple[dict, list[tuple[str, str]], list[dict], di
     if fp_old.get("__tips", "") != fp_new["__tips"]:
         if b.tips:
             if len(b.tips) > MAX_GENERATED_TIPS:
-                b.warn(f"笔尖图像超过 {MAX_GENERATED_TIPS} 个，只保留前 {MAX_GENERATED_TIPS} 个。")
+                b.warn(f"Kept the first {MAX_GENERATED_TIPS} tip images.")
             row["BrushUsePatternImage"] = 1
-            row["BrushPatternImageArray"] = gen(b.tips[:MAX_GENERATED_TIPS], KIND_TIP, "笔尖")
+            row["BrushPatternImageArray"] = gen(b.tips[:MAX_GENERATED_TIPS], KIND_TIP, "Tip")
         else:
             row["BrushUsePatternImage"] = 0
             row["BrushPatternImageArray"] = None
     if fp_old.get("__texture", "") != fp_new["__texture"]:
-        row["TextureImage"] = gen([b.texture.image], KIND_TEXTURE, "纹理") if b.texture is not None else None
+        row["TextureImage"] = gen([b.texture.image], KIND_TEXTURE, "Texture") if b.texture is not None else None
     if fp_old.get("__dual", "") != fp_new["__dual"]:
         if b.dual is not None:
             row["UseDualBrush"] = 1
             row["DualUsePatternImage"] = 1
-            row["DualPatternImageArray"] = gen([b.dual.image], KIND_TIP, "双重笔尖")
+            row["DualPatternImageArray"] = gen([b.dual.image], KIND_TIP, "Dual tip")
         else:
             row["UseDualBrush"] = 0
             row["DualPatternImageArray"] = None
@@ -767,7 +767,7 @@ def write_sut(b: Brush, dst: Path, version: Optional[int] = None, target_version
     if len(kept) != len(cols):
         dropped = {c for c, _ in cols} - {c for c, _ in kept}
         if row.get("BrushColorMixingMode") or row.get("BrushQuality"):
-            b.warn(f"目标 Clip Studio Paint 版本较旧，不支持参数：{'、'.join(sorted(dropped))}，已移除。")
+            b.warn(f"Removed parameters unsupported by the target CSP version: {', '.join(sorted(dropped))}.")
         cols = kept
     node_old = dict(nat.get("node") or {})
     op, icon = (S.OP_ERASER, S.ICON_ERASER) if b.is_eraser else (S.OP_BRUSH, S.ICON_BRUSH)

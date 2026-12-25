@@ -63,11 +63,11 @@ _K5_ONLY_TYPES = {"seexpr_scripts", "fonts", "css_styles"}
 _K5_ONLY_PAINTOPS = {"mypaintbrush"}
 
 _PAINTOP_NAMES = {
-    "paintbrush": "像素笔刷", "colorsmudge": "涂抹笔刷", "hairybrush": "鬃毛笔刷", "spraybrush": "喷雾笔刷",
-    "roundmarker": "快速笔刷", "duplicate": "克隆笔刷", "filter": "滤镜笔刷", "deformbrush": "变形笔刷",
-    "sketchbrush": "素描笔刷", "gridbrush": "网格笔刷", "hatchingbrush": "排线笔刷", "curvebrush": "曲线笔刷",
-    "particlebrush": "粒子笔刷", "experimentbrush": "形状笔刷", "tangentnormal": "切线法线笔刷",
-    "mypaintbrush": "MyPaint 笔刷", "dynabrush": "动态笔刷", "chalkbrush": "粉笔笔刷",
+    "paintbrush": "Pixel", "colorsmudge": "Color Smudge", "hairybrush": "Bristle", "spraybrush": "Spray",
+    "roundmarker": "Quick", "duplicate": "Clone", "filter": "Filter", "deformbrush": "Deform",
+    "sketchbrush": "Sketch", "gridbrush": "Grid", "hatchingbrush": "Hatching", "curvebrush": "Curve",
+    "particlebrush": "Particle", "experimentbrush": "Shape", "tangentnormal": "Tangent Normal",
+    "mypaintbrush": "MyPaint brush", "dynabrush": "Dyna", "chalkbrush": "Chalk",
 }
 
 # Krita composite op id <-> neutral blend mode
@@ -552,7 +552,7 @@ def _apply_brush_definition(b: Brush, el: Optional[ET.Element], resolver: Resour
     """Fill tip/size/spacing/angle from a <Brush> element; returns (tips, size, extra)."""
     extra: dict = {}
     if el is None:
-        b.warn("预设里没有笔尖定义，已使用圆形笔尖。")
+        b.warn("Preset has no tip. Used a round tip.")
         return [], b.size_px, extra
     btype = el.get("type", "auto_brush")
     spacing = _float(el.get("spacing"), 0.1)
@@ -575,9 +575,9 @@ def _apply_brush_definition(b: Brush, el: Optional[ET.Element], resolver: Resour
         extra.update(hardness=hardness, roundness=ratio, shape=shape, generator=gid)
         spikes = int(_float(mg.get("spikes"), 2))
         if spikes > 2:
-            b.warn(f"Krita 的 {spikes} 角星形笔尖已近似为圆形/方形。")
+            b.warn(f"Approximated the {spikes}-point Krita star with a round or square tip.")
         if _float(el.get("density"), 1.0) < 0.999 or _float(el.get("randomness"), 0.0) > 0.001:
-            b.warn("Krita 自动笔尖的“密度/随机度”无法转换，已忽略。")
+            b.warn("Skipped Krita auto tip density and randomness.")
         if shape == "rect":
             side = max(8, min(1024, int(round(diameter))))
             tip = _rect_tip(side, hardness, ratio, angle)
@@ -590,22 +590,22 @@ def _apply_brush_definition(b: Brush, el: Optional[ET.Element], resolver: Resour
         scale *= 2.0
     found = resolver.find("brushes", filename, md5)
     if not found:
-        b.warn(f"找不到 Krita 笔尖文件“{filename}”，已用圆形笔尖代替。")
+        b.warn(f"Missing Krita tip {filename}. Used a round tip.")
         return [], b.size_px, extra
     fname, data = found
     if btype == "svg_brush" or fname.lower().endswith(".svg"):
-        b.warn(f"Krita 矢量笔尖“{fname}”无法转换，已用圆形笔尖代替。")
+        b.warn(f"Unsupported Krita vector tip {fname}. Used a round tip.")
         return [], b.size_px, extra
     if btype == "abr_brush" or fname.lower().endswith(".abr"):
-        b.warn(f"Krita 预设引用了 ABR 笔尖“{fname}”，请直接转换该 .abr 文件；这里已用圆形笔尖代替。")
+        b.warn(f"Convert the referenced ABR file {fname} directly. Used a round tip here.")
         return [], b.size_px, extra
     try:
         tips, info = _decode_tip_file(fname, data)
     except Exception:  # noqa: BLE001 - damaged resource
-        b.warn(f"Krita 笔尖文件“{fname}”无法读取，已用圆形笔尖代替。")
+        b.warn(f"Unreadable Krita tip {fname}. Used a round tip.")
         return [], b.size_px, extra
     if info.get("color") or el.get("brushApplication") in ("1", "3"):
-        b.warn("这是 Krita 彩色图像笔尖，颜色信息已丢弃，只保留形状。")
+        b.warn("Kept only the shape of the Krita color tip.")
     extra.update(file=fname, sel=info.get("sel"))
     size = scale * max(max(t.size) for t in tips)
     return tips, size, extra
@@ -629,8 +629,8 @@ def preset_to_brush(p: KritaPreset, resolver: ResourceResolver, path: str = "", 
     # KisPaintOpPreset::name() shows underscores as spaces.
     b = Brush(name=p.name.replace("_", " "), group=group)
     if p.paintop and p.paintop not in ("paintbrush", "colorsmudge"):
-        b.warn(f"Krita 的“{_PAINTOP_NAMES.get(p.paintop, p.paintop)}”({p.paintop}) 引擎没有对应功能，"
-               "已近似为普通笔刷。")
+        b.warn(f"Krita’s {_PAINTOP_NAMES.get(p.paintop, p.paintop)} ({p.paintop}) engine has no equivalent. "
+               "Used a standard brush approximation.")
     if p.paintop == "colorsmudge":
         b.wet.enabled = True
         b.wet.mix = _clamp(_float(pr.get("SmudgeRateValue"), 0.5))
@@ -678,7 +678,7 @@ def preset_to_brush(p: KritaPreset, resolver: ResourceResolver, path: str = "", 
         if jit:
             b.angle_jitter = _clamp(max(jit) * _clamp(rot.value))
         if any(s in rot.sensors for s in _TILT_SENSORS | {"rotation"}):
-            b.warn("Krita 的“笔倾斜/笔杆旋转控制角度”已忽略。")
+            b.warn("Skipped Krita tilt and barrel rotation angle controls.")
     ratio = read_option(pr, "Ratio")
     if ratio.active():
         jit = [ratio.span(s) for s in _JITTER_SENSORS if s in ratio.sensors]
@@ -699,13 +699,13 @@ def preset_to_brush(p: KritaPreset, resolver: ResourceResolver, path: str = "", 
     if comp not in ("erase", "copy"):
         b.blend_mode = _COMPOSITE_TO.get(comp, "normal")
         if comp not in _COMPOSITE_TO:
-            b.warn(f"Krita 混合模式“{comp}”没有对应项，已改为“正常”。")
+            b.warn(f"Replaced Krita blend mode {comp} with Normal.")
 
     cs = pr.get("ColorSource/Type", "plain")
     if cs in ("uniform_random", "total_random"):
         b.color = ColorDynamics(hue_jitter=1.0, saturation_jitter=0.0, brightness_jitter=0.0, per_tip=True)
     elif cs not in ("plain", ""):
-        b.warn(f"Krita 颜色来源“{cs}”无法转换，已改为前景色。")
+        b.warn(f"Replaced Krita color source {cs} with foreground color.")
     for key, attr in (("h", "hue_jitter"), ("s", "saturation_jitter"), ("v", "brightness_jitter")):
         o = read_option(pr, key)
         if o.active():
@@ -736,9 +736,9 @@ def preset_to_brush(p: KritaPreset, resolver: ResourceResolver, path: str = "", 
                          name=mextra.get("file", ""))
 
     if _bool(pr.get("PaintOpSettings/isAirbrushing"), False):
-        b.warn("Krita 的“喷枪”选项已忽略。")
+        b.warn("Skipped Krita airbrush mode.")
     if _bool(pr.get("HorizontalMirrorEnabled"), False) or _bool(pr.get("VerticalMirrorEnabled"), False):
-        b.warn("Krita 的“镜像”选项已忽略。")
+        b.warn("Skipped Krita mirroring.")
 
     b.preview = p.preview
     native_params = {k: v for k, v in pr.items() if k != "Texture/Pattern/Pattern"}
@@ -778,7 +778,7 @@ def _read_texture(p: KritaPreset, resolver: ResourceResolver, b: Brush) -> Optio
         except Exception:  # noqa: BLE001
             img = None
     if img is None:
-        b.warn(f"找不到 Krita 纹理“{fname or name}”，纹理已忽略。")
+        b.warn(f"Skipped missing Krita texture {fname or name}.")
         return None
     mode_idx = int(_float(pr.get("Texture/Pattern/TexturingMode"), 0))
     mode = _TEX_MODES[mode_idx] if 0 <= mode_idx < len(_TEX_MODES) else "multiply"
@@ -875,7 +875,7 @@ def _bundle_version_label(info: BundleInfo, kpp_versions: set[str], types: set[s
     major = info.krita_major()
     needs5 = KPP_VERSION_K5 in kpp_versions or bool(types & _K5_ONLY_TYPES) or bool(paintops & _K5_ONLY_PAINTOPS)
     min_major = 5 if needs5 else 4 if major >= 4 or not major else major
-    label = f"Krita {major} 资源包" if major else "Krita 资源包"
+    label = f"Krita {major} resource bundle" if major else "Krita resource bundle"
     return label, min_major
 
 
@@ -1023,11 +1023,11 @@ def brush_to_preset(b: Brush, prefix: str, used: set[str]) -> tuple[str, dict[st
         params["requiredBrushFile"] = res.filename
         params["requiredBrushFilesList"] = res.filename
         if b.roundness < 0.99:
-            b.warn("Krita 位图笔尖不支持“圆度”，已忽略（可在 Krita 中用“比例”选项调整）。")
+            b.warn("Krita bitmap tips omit roundness. Adjust Ratio in Krita.")
     else:
         params["brush_definition"] = _auto_definition(b.size_px, b.hardness, b.roundness, b.angle, spacing)
     if b.flip_x or b.flip_y:
-        b.warn("Krita 预设不保存笔尖翻转，已忽略。")
+        b.warn("Krita presets omit tip flips.")
 
     # -- dynamics -------------------------------------------------------------------------------
     sd = b.size_dynamic
@@ -1060,12 +1060,12 @@ def brush_to_preset(b: Brush, prefix: str, used: set[str]) -> tuple[str, dict[st
     if b.scatter > 0:
         amount = min(5.0, b.scatter)
         if b.scatter > 5.0:
-            b.warn("Krita 的散布最大为 500%，已截断。")
+            b.warn("Limited scatter to Krita’s maximum of 500%.")
         _write_option(params, "Scatter", checked=True, use_curve=False, value=amount)
         params["Scattering/AxisX"] = "true"
         params["Scattering/AxisY"] = "true"
     if b.count > 1:
-        b.warn("Krita 普通笔刷没有“数量”选项，已忽略。")
+        b.warn("Standard Krita brushes omit tip count.")
 
     # -- paint ----------------------------------------------------------------------------------
     if b.is_eraser:
@@ -1073,13 +1073,13 @@ def brush_to_preset(b: Brush, prefix: str, used: set[str]) -> tuple[str, dict[st
     else:
         params["CompositeOp"] = _COMPOSITE_FROM.get(b.blend_mode, "normal")
         if b.blend_mode not in _COMPOSITE_FROM:
-            b.warn(f"混合模式“{b.blend_mode}”在 Krita 中没有对应项，已改为“正常”。")
+            b.warn(f"Replaced unsupported blend mode {b.blend_mode} with Normal in Krita.")
     c = b.color
     for key, val in (("h", c.hue_jitter), ("s", c.saturation_jitter), ("v", c.brightness_jitter)):
         if val > 0:
             _write_option(params, key, checked=True, use_curve=True, value=_clamp(val), sensors=[("fuzzy", DEFAULT_CURVE, {})])
     if c.fg_bg_jitter > 0:
-        b.warn("Krita 普通笔刷没有“前景/背景色抖动”，已忽略。")
+        b.warn("Skipped foreground/background jitter for standard Krita brushes.")
     if b.wet.enabled:
         # Color Smudge engine; these keys are read identically by Krita 4.x and 5.x (legacy smudge engine).
         w = b.wet
@@ -1091,7 +1091,7 @@ def brush_to_preset(b: Brush, prefix: str, used: set[str]) -> tuple[str, dict[st
         params.update({"MergedPaint": "false", "ColorSmudgeOverlay": "false"})
     b.warn_extras("Krita")
     if b.stabilization > 0 or b.taper_start > 0 or b.taper_end > 0:
-        b.warn("防抖/起笔收笔不属于 Krita 笔刷预设，请在 Krita 工具选项中设置。")
+        b.warn("Set stabilization and taper in Krita Tool Options.")
 
     # -- texture --------------------------------------------------------------------------------
     if b.texture is not None:
@@ -1103,7 +1103,7 @@ def brush_to_preset(b: Brush, prefix: str, used: set[str]) -> tuple[str, dict[st
         mode = _TEX_MODE_ALIASES.get(t.mode, t.mode)
         mode_idx = _TEX_MODES.index(mode) if mode in _TEX_MODES else 0
         if mode not in _TEX_MODES:
-            b.warn(f"纹理模式“{t.mode}”在 Krita 中没有对应项，已改为“相乘”。")
+            b.warn(f"Replaced texture mode {t.mode} with Multiply in Krita.")
         md5_raw = hashlib.md5(pres.data).digest()
         params.update({
             "Texture/Pattern/Enabled": "true", "Texture/Pattern/Scale": _num(max(0.01, t.scale)),
@@ -1148,7 +1148,7 @@ def brush_to_preset(b: Brush, prefix: str, used: set[str]) -> tuple[str, dict[st
             params["MaskingBrush/Preset/ScatterValue"] = _num(min(5.0, d.scatter))
             params["MaskingBrush/Preset/ScatterUseCurve"] = "false"
         if d.mode not in _MASK_OPS_FROM:
-            b.warn(f"双重笔刷模式“{d.mode}”在 Krita 中没有对应项，已改为“相乘”。")
+            b.warn(f"Replaced dual brush mode {d.mode} with Multiply in Krita.")
     return stem, params, types, resources
 
 
@@ -1251,7 +1251,7 @@ def write_bundle(brushes: list[Brush], out_path: Path, *, title: str = "", autho
         z.writestr(zipfile.ZipInfo("mimetype", date_time=time.localtime()[:6]), BUNDLE_MIMETYPE,
                    compress_type=zipfile.ZIP_STORED)
         z.writestr("META-INF/manifest.xml", _manifest_xml(manifest, tags))
-        z.writestr("meta.xml", _meta_xml(title, author, description or f"由 brush-bridge 转换的 {len(brushes)} 个笔刷",
+        z.writestr("meta.xml", _meta_xml(title, author, description or f"{len(brushes)} brushes converted by Brush Bridge",
                                           tags))
         z.writestr("preview.png", _png_bytes(_bundle_preview(brushes)))
         for path, data in files.items():
@@ -1287,7 +1287,7 @@ def _fix_to_k4_bundle(src: Path, out_dir: Path) -> list[Path]:
 @register_codec
 class KritaCodec(FormatCodec):
     id = "krita"
-    name = "Krita 资源包 (.bundle) / 预设 (.kpp)"
+    name = "Krita bundles (.bundle) and presets (.kpp)"
     extensions = (".bundle", ".kpp")
     can_read = True
     can_write = True
@@ -1306,15 +1306,15 @@ class KritaCodec(FormatCodec):
             except KritaFormatError:
                 return None
             info = FileInfo(path, self.id, self.name, f"kpp {p.version}", 1,
-                            details={"类型": "Krita 笔刷预设", "预设格式": p.version,
-                                     "引擎": _PAINTOP_NAMES.get(p.paintop, p.paintop),
-                                     "最低版本": "Krita 5" if p.version == KPP_VERSION_K5 or p.paintop in _K5_ONLY_PAINTOPS else "Krita 4"})
+                            details={"Type": "Krita brush preset", "Preset format": p.version,
+                                     "Engine": _PAINTOP_NAMES.get(p.paintop, p.paintop),
+                                     "Minimum version": "Krita 5" if p.version == KPP_VERSION_K5 or p.paintop in _K5_ONLY_PAINTOPS else "Krita 4"})
             if p.version == KPP_VERSION_K5:
-                info.problems.append("这是 Krita 5 格式的预设（内嵌资源），Krita 4 无法导入。")
-                info.fixes.append(Fix("转换为 Krita 4 资源包", "把预设和它内嵌的笔尖/纹理重新打包成 Krita 4 和 5 都能导入的 .bundle。",
+                info.problems.append("Krita 4 cannot import this Krita 5 preset with embedded resources.")
+                info.fixes.append(Fix("Convert to a Krita 4 bundle", "Package the preset and embedded tips and textures for Krita 4 and 5.",
                                       _fix_to_k4_bundle))
             if p.paintop != "paintbrush":
-                info.details["说明"] = "非像素笔刷引擎，转换到其他软件时只能近似"
+                info.details["Details"] = "Non-pixel brush engines can only be approximated in other apps."
             return info
         if not head.startswith(b"PK"):
             return None
@@ -1346,21 +1346,21 @@ class KritaCodec(FormatCodec):
                 label, min_major = _bundle_version_label(binfo, kpp_versions, types, paintops)
                 count = len(presets) or len(_brush_entries(z, binfo))
                 info = FileInfo(path, self.id, self.name, label, count,
-                                details={"类型": "Krita 资源包", "标题": binfo.title or path.stem,
-                                         "作者": binfo.author, "生成程序": binfo.generator,
-                                         "预设数": str(len(presets)), "笔尖数": str(len(_brush_entries(z, binfo))),
-                                         "资源类型": ", ".join(sorted(types)),
-                                         "最低版本": f"Krita {min_major}"})
+                                details={"Type": "Krita resource bundle", "Title": binfo.title or path.stem,
+                                         "Author": binfo.author, "Created by": binfo.generator,
+                                         "Preset count": str(len(presets)), "Tip count": str(len(_brush_entries(z, binfo))),
+                                         "Resource types": ", ".join(sorted(types)),
+                                         "Minimum version": f"Krita {min_major}"})
                 if min_major >= 5:
-                    info.problems.append("这个资源包含 Krita 5 专有内容，Krita 4 无法完整导入。")
-                    info.fixes.append(Fix("转换为 Krita 4 资源包", "重新打包为 Krita 4 和 5 都能读取的格式（Krita 5 专有引擎会被近似）。",
+                    info.problems.append("Krita 4 cannot import all Krita 5 resources in this bundle.")
+                    info.fixes.append(Fix("Convert to a Krita 4 bundle", "Repackage for Krita 4 and 5, approximating Krita 5 engines.",
                                           _fix_to_k4_bundle))
                 missing = [p for _, p, _ in binfo.entries if p not in names]
                 if missing:
-                    info.problems.append(f"资源包已损坏：缺少 {len(missing)} 个文件（例如 {missing[0]}）。")
+                    info.problems.append(f"Damaged bundle. Missing {len(missing)} files, including {missing[0]}.")
                 if mt != BUNDLE_MIMETYPE:
-                    info.problems.append("资源包缺少 mimetype 标记，Krita 可能拒绝导入。")
-                    info.fixes.append(Fix("修复资源包", "重新打包，补上 mimetype 和清单。", _fix_to_k4_bundle))
+                    info.problems.append("Missing mimetype marker. Krita may reject this bundle.")
+                    info.fixes.append(Fix("Repair bundle", "Rebuild the bundle with a mimetype and manifest.", _fix_to_k4_bundle))
                 return info
         except (zipfile.BadZipFile, KeyError, OSError):
             return None
@@ -1438,7 +1438,7 @@ class KritaCodec(FormatCodec):
         for i, pth in enumerate(presets):
             name = names.get(pth) or Path(pth).stem.replace("_", " ")
             refs.append(BrushRef(name=name, key=pth, group=group, loader=(lambda i=i, p=pth: loader(i, p)),
-                                 thumbnail=(lambda p=pth: thumb(p)), detail="Krita 预设"))
+                                 thumbnail=(lambda p=pth: thumb(p)), detail="Krita presets"))
         return refs
 
     # -- write ----------------------------------------------------------------------------------
@@ -1455,7 +1455,7 @@ class KritaCodec(FormatCodec):
             kv = KPP_VERSION_K4
             for b in brushes if out_path.suffix.lower() == ".kpp" else []:
                 if b.tips or b.texture is not None or b.dual is not None:
-                    b.warn("Krita 4 的单个 .kpp 预设无法内嵌笔尖/纹理图像，导入后可能显示为默认笔尖；建议改用 .bundle 资源包。")
+                    b.warn("Krita 4 .kpp presets cannot embed tip or texture images. Use a .bundle to avoid default tips.")
         if out_path.suffix.lower() == ".kpp":
             if len(brushes) == 1:
                 return [write_kpp(brushes[0], out_path, kv)]
@@ -1473,13 +1473,13 @@ class KritaCodec(FormatCodec):
     def compatibility(self, info: FileInfo, app_id: str, app_version: str) -> Optional[str]:
         if app_id != "krita":
             if app_id == "gimp":
-                return "GIMP 不能直接导入 Krita 资源包/预设，需要先转换为 GIMP 笔刷（.gbr/.gih）。"
+                return "Convert Krita bundles and presets to .gbr or .gih before importing into GIMP."
             return None
-        need = info.details.get("最低版本", "Krita 4")
+        need = info.details.get("Minimum version", "Krita 4")
         m = re.match(r"(\d+)", app_version or "")
         major = int(m.group(1)) if m else 0
         if need == "Krita 5" and 0 < major < 5:
-            return f"该文件需要 Krita 5 或更高版本，当前是 Krita {app_version}。可使用“转换为 Krita 4 资源包”修复。"
+            return f"Requires Krita 5 or later. For Krita {app_version}, choose Convert to a Krita 4 bundle."
         if major and major < 4 and info.path.suffix.lower() == ".bundle":
-            return "Krita 3 及更早版本对资源包支持不完整，建议升级到 Krita 5。"
+            return "Krita 3 and earlier have limited bundle support. Upgrade to Krita 5."
         return None

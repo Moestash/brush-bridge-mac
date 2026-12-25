@@ -189,7 +189,7 @@ def test_gimp_codec_round_trips(tmp_path):
     info = sniff(out[0])
     assert info.version == "VBR 1.5" and not r.tips
     assert (r.size_px, r.hardness, r.roundness, r.angle) == (40, 0.5, 0.5, 30)
-    assert any(f.title == "转换为 GBR" for f in info.fixes)
+    assert any(f.title == "Convert to GBR" for f in info.fixes)
     assert "Krita" in g.compatibility(info, "krita", "5.2")
 
     out = g.write([single, multi, computed], tmp_path / "set" / "x.gbr")
@@ -248,7 +248,7 @@ def test_krita_reads_reference_bundles(krita_samples):
     k = codec("krita")
     p = _need(krita_samples, "Krita_4_Default_Resources.bundle")
     info = sniff(p)
-    assert info.version == "Krita 4 资源包" and info.brush_count == 117
+    assert info.version == "Krita 4 resource bundle" and info.brush_count == 117
     brushes = k.read(p)
     assert len(brushes) == 117 and all(b.name for b in brushes)
     assert sum(1 for b in brushes if b.tips) > 30
@@ -436,7 +436,7 @@ def test_krita_detect_and_install(tmp_path, monkeypatch):
 
     monkeypatch.setattr(type(app("krita")), "is_running", lambda self, i: False)
     res = app("krita").install(inst, [_rich_brush(), Brush("Round", size_px=30)], title="我的笔刷")
-    assert res.ok and len(res.files) == 1 and "重新启动" not in res.message and "启动 Krita" in res.message
+    assert res.ok and len(res.files) == 1 and "Restart" not in res.message and "Start Krita" in res.message
     installed = res.files[0]
     assert installed.parent == tmp_path / "res" / "bundles" and installed.suffix == ".bundle"
     assert len(codec("krita").read(installed)) == 2
@@ -446,7 +446,7 @@ def test_krita_detect_and_install(tmp_path, monkeypatch):
     abr = tmp_path / "x.abr"
     abr.write_bytes(b"\0\x02")
     res = app("krita").install_files(inst, [kpp, abr, tmp_path / "ignored.txt"])
-    assert res.ok and "正在运行" in res.message
+    assert res.ok and "is running" in res.message
     assert (tmp_path / "res" / "paintoppresets" / "loose.kpp").exists()
     assert (tmp_path / "res" / "bundles" / "x.abr").exists()
     inst.extra["major"] = 4
@@ -516,7 +516,7 @@ def test_gimp_detect_and_install(tmp_path, monkeypatch):
     res = app("gimp").install(inst, [Brush("One", tips=[_tip()], size_px=60),
                                      Brush("Two", tips=[_tip(), _tip(40, 40)], size_px=60),
                                      Brush("One", size_px=20)])
-    assert res.ok and "刷新" in res.message
+    assert res.ok and "Refresh" in res.message
     names = sorted(p.name for p in res.files)
     assert names == ["One (2).gbr", "One.gbr", "Two.gih"] or len(set(names)) == 3
     assert all(p.parent == inst.data_dir for p in res.files)

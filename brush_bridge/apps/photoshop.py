@@ -107,22 +107,22 @@ class PhotoshopAdapter(AppAdapter):
         from ..core.plugin import codec
 
         if not brushes:
-            return InstallResult(False, "没有选择任何笔刷。")
-        name = options.get("file_name") or (brushes[0].name if len(brushes) == 1 else f"BrushBridge_{len(brushes)}笔刷")
+            return InstallResult(False, "No brushes selected.")
+        name = options.get("file_name") or (brushes[0].name if len(brushes) == 1 else f"BrushBridge_{len(brushes)}_brushes")
         out = export_dir("Photoshop") / f"{safe_filename(name)}_{time.strftime('%m%d-%H%M%S')}.abr"
         files = codec("abr").write(brushes, out)
         res = self.install_files(inst, files)
         notes = sorted({n for b in brushes for n in b.notes})
         if notes:
-            res.message += "\n\n转换提示：\n· " + "\n· ".join(notes)
+            res.message += "\n\nConversion notes\n· " + "\n· ".join(notes)
         return res
 
     def install_files(self, inst: AppInstall, files: list[Path]) -> InstallResult:
         abrs = [Path(f) for f in files if Path(f).suffix.lower() == ".abr"]
         if not abrs:
-            return InstallResult(False, "Photoshop 只能导入 .abr 笔刷文件。", files=list(files))
+            return InstallResult(False, "Photoshop accepts only .abr files.", files=list(files))
         if not inst.exe or not Path(inst.exe).exists():
-            return InstallResult(False, "找不到 Photoshop 程序，请手动双击下面的文件导入。", files=abrs)
+            return InstallResult(False, "Photoshop not found. Double-click the files below to import them.", files=abrs)
         running = self.is_running(inst)
         try:
             # Same as double-clicking: a running Photoshop receives the file and appends it to the
@@ -131,6 +131,6 @@ class PhotoshopAdapter(AppAdapter):
                 subprocess.Popen([str(inst.exe), str(f)], close_fds=True)
                 time.sleep(0.5)
         except OSError as e:
-            return InstallResult(False, f"无法启动 Photoshop：{e}\n请手动双击下面的文件导入。", files=abrs)
-        where = "已发送给正在运行的 Photoshop" if running else "正在启动 Photoshop 并载入"
-        return InstallResult(True, f"{where}。笔刷会出现在「画笔」面板的最下方。\n文件也保存在：{abrs[0].parent}", files=abrs)
+            return InstallResult(False, f"Could not start Photoshop: {e}\nDouble-click the files below to import them.", files=abrs)
+        where = "Sent to Photoshop" if running else "Starting Photoshop and loading brushes"
+        return InstallResult(True, f"{where}. Look at the bottom of the Brushes panel.\nFiles also saved to: {abrs[0].parent}", files=abrs)

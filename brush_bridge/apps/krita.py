@@ -202,7 +202,7 @@ class KritaAdapter(AppAdapter):
             elif spath.is_dir():
                 f = spath / "paintoppresets" / row["filename"]
                 if f.is_file():
-                    refs.append(self._kpp_ref(f, row["name"], group="我的预设" if spath == resdir else spath.name))
+                    refs.append(self._kpp_ref(f, row["name"], group="My Presets" if spath == resdir else spath.name))
         return refs
 
     def _refs_from_files(self, resdir: Path) -> list[BrushRef]:
@@ -222,7 +222,7 @@ class KritaAdapter(AppAdapter):
                     name = preset_display_name(f.read_bytes(), f.name)
                 except OSError:
                     continue
-                refs.append(self._kpp_ref(f, name, group="我的预设"))
+                refs.append(self._kpp_ref(f, name, group="My Presets"))
         return refs
 
     @staticmethod
@@ -235,20 +235,20 @@ class KritaAdapter(AppAdapter):
                 return img.convert("RGBA")
 
         return BrushRef(name=name or path.stem, key=str(path), group=group, loader=load, thumbnail=thumb,
-                        detail="Krita 预设")
+                        detail="Krita presets")
 
     # -- installing ------------------------------------------------------------------------------
     def install(self, inst: AppInstall, brushes: list[Brush], **options) -> InstallResult:
         if not brushes:
-            return InstallResult(False, "没有选择任何笔刷。")
+            return InstallResult(False, "No brushes selected.")
         title = options.get("title") or options.get("file_name") or (
-            brushes[0].name if len(brushes) == 1 else f"BrushBridge {len(brushes)} 笔刷")
+            brushes[0].name if len(brushes) == 1 else f"BrushBridge {len(brushes)} brushes")
         out = export_dir("Krita") / f"{safe_filename(title)}_{time.strftime('%m%d-%H%M%S')}.bundle"
         files = codec("krita").write(brushes, out, title=title, tag=options.get("tag") or title)
         res = self.install_files(inst, files)
         notes = sorted({n for b in brushes for n in b.notes})
         if notes:
-            res.message += "\n\n转换提示：\n· " + "\n· ".join(notes)
+            res.message += "\n\nConversion notes\n· " + "\n· ".join(notes)
         return res
 
     def install_files(self, inst: AppInstall, files: list[Path]) -> InstallResult:
@@ -257,7 +257,7 @@ class KritaAdapter(AppAdapter):
         major = int(inst.extra.get("major") or _major(inst.version) or 5)
         supported = [f for f in files if f.suffix.lower() in (".bundle", ".abr", *_FOLDER_FOR_EXT)]
         if not supported:
-            return InstallResult(False, "Krita 只能导入 .bundle、.kpp、.abr、.gbr、.gih、.png 或 .pat 文件。", files=files)
+            return InstallResult(False, "Krita accepts .bundle, .kpp, .abr, .gbr, .gih, .png and .pat files.", files=files)
         installed: list[Path] = []
         try:
             for f in supported:
@@ -274,13 +274,13 @@ class KritaAdapter(AppAdapter):
                 shutil.copy2(f, dest)
                 installed.append(dest)
         except OSError as e:
-            return InstallResult(False, f"无法写入 Krita 资源文件夹：{e}\n可以在 Krita 中通过「设置 → 管理资源库 → 导入」手动导入下面的文件。",
+            return InstallResult(False, f"Could not write to Krita’s resource folder: {e}\nUse Settings → Manage Resource Libraries → Import.",
                                  files=supported)
         running = self.is_running(inst)
         where = installed[0].parent
         if running:
-            msg = (f"已安装到 Krita 资源文件夹：{where}\nKrita 正在运行，请关闭并重新启动 Krita 后才能看到新笔刷"
-                   "（重启后在笔刷预设面板中选择对应的标签）。")
+            msg = (f"Installed in Krita’s resource folder: {where}\nKrita is running. Restart Krita to see the new brushes"
+                   ". Select the corresponding tag in Brush Presets.")
         else:
-            msg = f"已安装到 Krita 资源文件夹：{where}\n下次启动 Krita 时会自动载入新笔刷（在笔刷预设面板中选择对应的标签）。"
+            msg = f"Installed in Krita’s resource folder: {where}\nStart Krita and select the corresponding tag in Brush Presets."
         return InstallResult(True, msg, files=installed)

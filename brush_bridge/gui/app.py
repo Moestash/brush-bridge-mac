@@ -10,7 +10,7 @@ from typing import Any, Callable, Optional
 
 from PIL import Image
 from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QIcon, QPixmap
+from PySide6.QtGui import QColor, QFont, QIcon, QPalette, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QComboBox, QFileDialog, QFrame, QHBoxLayout,     QHeaderView, QInputDialog, QLabel,
     QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPushButton, QSplitter, QTableWidget,
@@ -32,17 +32,17 @@ ROLE_SRC = Qt.UserRole + 2
 
 # Friendlier names for export targets (codec names come from the format plugins).
 CODEC_LABELS = {
-    "csp": "Clip Studio Paint 笔刷 (.sut)",
+    "csp": "Clip Studio Paint brushes (.sut)",
 }
 
 
 # Exported files may be opened on another computer with an older app; let the user pick its version.
 EXPORT_VERSIONS = {
     "csp": ("Clip Studio Paint", "target_version",
-            [("自动（兼容 2.0 及以上，推荐）", ""), ("1.x 旧版", "1.13"), ("2.x – 4.x", "2.0"), ("5.x 及以上", "5.0")]),
-    "krita": ("Krita", "krita_version", [("Krita 5（推荐）", ""), ("Krita 4", "4")]),
+            [("Automatic (2.0+, recommended)", ""), ("Legacy 1.x", "1.13"), ("2.x – 4.x", "2.0"), ("5.x and later", "5.0")]),
+    "krita": ("Krita", "krita_version", [("Krita 5 (recommended)", ""), ("Krita 4", "4")]),
     "mypaint": ("MyPaint / GIMP / Krita", "mypaint_version",
-                [("新版 v3（MyPaint 1.1+、GIMP 2.10+、Krita 5，推荐）", 3), ("旧版 v2（MyPaint 1.0 及更早）", 2)]),
+                [("v3 (MyPaint 1.1+, GIMP 2.10+, Krita 5, recommended)", 3), ("Legacy v2 (MyPaint 1.0 and earlier)", 2)]),
 }
 
 
@@ -51,24 +51,32 @@ def codec_label(c) -> str:
 
 STYLE = """
 QWidget { font-size: 13px; }
-QMainWindow, QTabWidget::pane { background: #f6f6f8; }
-QTabBar::tab { padding: 8px 18px; font-size: 14px; }
-QTabBar::tab:selected { font-weight: bold; }
-QListWidget#sources { background: white; border: 1px solid #ddd; border-radius: 6px; padding: 4px; }
+QMainWindow, QTabWidget::pane { background: #191c23; }
+QTabBar::tab { padding: 8px 18px; font-size: 14px; background: #242a34; color: #c5cfdf; }
+QTabBar::tab:selected { background: #323e53; color: #ffffff; border-bottom: 2px solid #81afff; font-weight: bold; }
+QLineEdit, QComboBox, QTextBrowser, QTableWidget {
+    background: #222730; color: #f4f6fb; border: 1px solid #515d70; border-radius: 5px; padding: 5px;
+}
+QLineEdit:focus, QComboBox:focus, QPushButton:focus { border-color: #87b6ff; }
+QHeaderView::section { background: #303744; color: #edf2fc; padding: 5px; border: none; }
+QListWidget#sources { background: #222730; border: 1px solid #424957; border-radius: 6px; padding: 4px; }
 QListWidget#sources::item { padding: 7px 6px; border-radius: 4px; }
-QListWidget#sources::item:selected { background: #2f6fed; color: white; }
-QTreeWidget#groups { background: white; border: 1px solid #ddd; border-radius: 6px; padding: 4px; }
+QListWidget#sources::item:selected { background: #265bc3; color: white; }
+QTreeWidget#groups { background: #222730; border: 1px solid #424957; border-radius: 6px; padding: 4px; }
 QTreeWidget#groups::item { padding: 4px 2px; }
-QTreeWidget#groups::item:selected { background: #2f6fed; color: white; border-radius: 4px; }
-QListView#grid { background: white; border: 1px solid #ddd; border-radius: 6px; }
-QPushButton { padding: 6px 14px; border-radius: 5px; border: 1px solid #c8c8d0; background: white; }
-QPushButton:hover { background: #eef2fb; }
-QPushButton#primary { background: #2f6fed; color: white; border: none; font-size: 15px; font-weight: bold; padding: 10px 26px; }
-QPushButton#primary:hover { background: #255bd0; }
-QPushButton#primary:disabled { background: #a9bde8; }
+QTreeWidget#groups::item:selected { background: #265bc3; color: white; border-radius: 4px; }
+QListView#grid { background: #222730; border: 1px solid #424957; border-radius: 6px; }
+QPushButton { color: #f4f6fb; padding: 6px 14px; border-radius: 5px; border: 1px solid #657086; background: #343c4b; }
+QPushButton:hover { background: #424e63; }
+QPushButton:pressed { background: #263043; }
+QPushButton:disabled { background: #262c36; color: #a2adbf; }
+QPushButton#primary { background: #215cca; color: white; border: none; font-size: 15px; font-weight: bold; padding: 10px 26px; }
+QPushButton#primary:hover { background: #184cae; }
+QPushButton#primary:pressed { background: #133e90; }
+QPushButton#primary:disabled { background: #303e55; color: #b9c6dc; }
 QLabel#title { font-size: 16px; font-weight: bold; }
-QLabel#hint { color: #777; }
-QFrame#drop { border: 2px dashed #9aa7c2; border-radius: 12px; background: white; }
+QLabel#hint { color: #b4bfd1; }
+QFrame#drop { border: 2px dashed #9aa7c2; border-radius: 12px; background: #222730; }
 """
 
 
@@ -111,7 +119,7 @@ def run_bg(fn: Callable[[], Any], on_done: Callable[[Any], None], on_fail: Optio
 
     job.signals.done.connect(on_done)
     job.signals.done.connect(finish)
-    job.signals.failed.connect(on_fail or (lambda msg: QMessageBox.warning(None, "出错了", msg)))
+    job.signals.failed.connect(on_fail or (lambda msg: QMessageBox.warning(None, "Error", msg)))
     job.signals.failed.connect(finish)
     QThreadPool.globalInstance().start(job)
 
@@ -126,15 +134,15 @@ def pil_to_pixmap(img: Image.Image, size: int = THUMB) -> QPixmap:
 
 def result_dialog(parent, ok: bool, message: str, files: list[Path]):
     box = QMessageBox(parent)
-    box.setWindowTitle("完成" if ok else "没有完全成功")
+    box.setWindowTitle("Done" if ok else "Partially completed")
     box.setIcon(QMessageBox.Information if ok else QMessageBox.Warning)
     box.setText(message)
     if files:
         box.setDetailedText("\n".join(str(f) for f in files))
-        btn = box.addButton("打开文件所在位置", QMessageBox.ActionRole)
+        btn = box.addButton("Open containing folder", QMessageBox.ActionRole)
     else:
         btn = None
-    box.addButton("好的", QMessageBox.AcceptRole)
+    box.addButton("OK", QMessageBox.AcceptRole)
     box.exec()
     if btn is not None and box.clickedButton() is btn:
         open_in_explorer(Path(files[0]))
@@ -163,17 +171,18 @@ class TransferPage(QWidget):
         left = QWidget()
         lv = QVBoxLayout(left)
         lv.setContentsMargins(0, 0, 0, 0)
-        t = QLabel("① 选择笔刷来源")
+        t = QLabel("① Choose a source")
         t.setObjectName("title")
         lv.addWidget(t)
         self.sources = QListWidget()
         self.sources.setObjectName("sources")
         self.sources.currentItemChanged.connect(self._source_changed)
         lv.addWidget(self.sources, 1)
-        add = QPushButton("＋ 打开笔刷文件…")
+        add = QPushButton("＋ Open brush files…")
         add.clicked.connect(self._open_dialog)
         lv.addWidget(add)
-        h = QLabel("提示：也可以把笔刷文件或文件夹\n直接拖进这个窗口（比如从 iPad\n传过来的 Procreate 笔刷）。")
+        h = QLabel("You can also drop files or folders here, including Procreate brushes from your iPad.")
+        h.setWordWrap(True)
         h.setObjectName("hint")
         lv.addWidget(h)
         split.addWidget(left)
@@ -183,11 +192,11 @@ class TransferPage(QWidget):
         rv = QVBoxLayout(right)
         rv.setContentsMargins(0, 0, 0, 0)
         head = QHBoxLayout()
-        self.title = QLabel("② 勾选要搬运的笔刷")
+        self.title = QLabel("② Select brushes")
         self.title.setObjectName("title")
         head.addWidget(self.title, 1)
         self.search = QLineEdit()
-        self.search.setPlaceholderText("🔍 搜索笔刷名称")
+        self.search.setPlaceholderText("🔍 Search brushes")
         self.search.textChanged.connect(self._filter)
         self.search.setMaximumWidth(220)
         head.addWidget(self.search)
@@ -212,15 +221,15 @@ class TransferPage(QWidget):
         rv.addWidget(self.status)
 
         sel = QHBoxLayout()
-        for text, fn, tip in (("全选", lambda: self._check_all(True), "勾选当前显示的全部笔刷"),
-                              ("全不选", lambda: self._check_all(False), "取消勾选当前显示的全部笔刷"),
-                              ("反选", self._invert, "把当前显示的笔刷勾选状态反过来")):
+        for text, fn, tip in (("Select all", lambda: self._check_all(True), "Select all visible brushes"),
+                              ("Clear", lambda: self._check_all(False), "Deselect all visible brushes"),
+                              ("Invert", self._invert, "Invert the selection of visible brushes")):
             b = QPushButton(text)
             b.setToolTip(tip)
             b.clicked.connect(fn)
             sel.addWidget(b)
         sel.addStretch(1)
-        self.count = QLabel("已选 0 个")
+        self.count = QLabel("0 selected")
         sel.addWidget(self.count)
         rv.addLayout(sel)
 
@@ -228,14 +237,14 @@ class TransferPage(QWidget):
         line.setFrameShape(QFrame.HLine)
         rv.addWidget(line)
         tgt = QHBoxLayout()
-        t3 = QLabel("③ 导入到")
+        t3 = QLabel("③ Destination")
         t3.setObjectName("title")
         tgt.addWidget(t3)
         self.target = QComboBox()
         self.target.setMinimumWidth(320)
         self.target.setMinimumHeight(34)
         tgt.addWidget(self.target, 1)
-        self.go = QPushButton("开始导入")
+        self.go = QPushButton("Import")
         self.go.setObjectName("primary")
         self.go.clicked.connect(self._go)
         tgt.addWidget(self.go)
@@ -255,28 +264,28 @@ class TransferPage(QWidget):
         f = it.font()
         f.setBold(True)
         it.setFont(f)
-        it.setForeground(QColor("#666"))
+        it.setForeground(QColor("#b4bfd1"))
         self.sources.addItem(it)
 
     def _rebuild_sources(self):
         cur = self.sources.currentItem().data(ROLE_SRC) if self.sources.currentItem() else None
         self.sources.blockSignals(True)
         self.sources.clear()
-        self._header("电脑上的绘画软件")
+        self._header("Drawing apps on this computer")
         for d in self.detected:
             if d.install is None:
                 continue
-            status = "（运行中）" if d.install.running else ""
-            label = d.install.label if d.adapter.desktop else f"{d.adapter.name}（电脑里找到的 iPad 笔刷文件）"
+            status = " (running)" if d.install.running else ""
+            label = d.install.label if d.adapter.desktop else f"{d.adapter.name} (iPad brushes on this computer)"
             it = QListWidgetItem(f"{label}{status}")
             it.setData(ROLE_SRC, ("app", d))
             it.setToolTip(str(d.install.data_dir or d.install.exe or ""))
             self.sources.addItem(it)
         if self.files:
-            self._header("打开的文件")
+            self._header("Opened files")
             for f in self.files:
                 n = f.info.brush_count if f.info else 0
-                it = QListWidgetItem(f"📄 {f.path.name}" + (f"（{n}）" if n >= 0 else ""))
+                it = QListWidgetItem(f"📄 {f.path.name}" + (f" ({n})" if n >= 0 else ""))
                 it.setData(ROLE_SRC, ("file", f))
                 it.setToolTip(str(f.path))
                 self.sources.addItem(it)
@@ -302,15 +311,15 @@ class TransferPage(QWidget):
         self.target.clear()
         for d in self.detected:
             if not d.adapter.desktop:
-                self.target.addItem(f"→ {d.adapter.name}（生成文件，传到 iPad 上点开）", ("app", d))
+                self.target.addItem(f"→ {d.adapter.name} (save and open on iPad)", ("app", d))
             elif d.install is not None and d.adapter.id == "csp":
-                self.target.addItem(f"→ {d.install.label}（生成文件，拖进「子工具」面板）", ("app", d))
-                self.target.addItem(f"→ {d.install.label}（实验：直接写入，需先关闭 CSP，会自动备份）", ("app_direct", d))
+                self.target.addItem(f"→ {d.install.label} (drag files into Sub Tool)", ("app", d))
+                self.target.addItem(f"→ {d.install.label} (experimental, close CSP first, automatic backup)", ("app_direct", d))
             elif d.install is not None:
-                self.target.addItem(f"→ {d.install.label}（自动导入）", ("app", d))
+                self.target.addItem(f"→ {d.install.label} (automatic import)", ("app", d))
         for c in codecs():
             if c.can_write:
-                self.target.addItem(f"💾 导出为文件：{codec_label(c)}", ("codec", c))
+                self.target.addItem(f"💾 Export as {codec_label(c)}", ("codec", c))
         if prev is not None:  # keep the artist's choice across re-detection (e.g. after a transfer)
             for i in range(self.target.count()):
                 if self._target_key(self.target.itemData(i)) == prev:
@@ -322,7 +331,7 @@ class TransferPage(QWidget):
         paths = convert.expand_paths(paths)
         if not paths:
             return
-        self.win.busy(f"正在读取 {len(paths)} 个文件…")
+        self.win.busy(f"Reading files ({len(paths)})…")
 
         def work():
             return [convert.open_file(p) for p in paths]
@@ -340,14 +349,14 @@ class TransferPage(QWidget):
                     if src and src[0] == "file" and src[1].path == good[-1].path:
                         self.sources.setCurrentRow(i)
             if bad:
-                QMessageBox.warning(self, "有文件无法打开", "\n".join(f"{b.path.name}：{b.error}" for b in bad))
+                QMessageBox.warning(self, "Some files could not be opened", "\n".join(f"{b.path.name}: {b.error}" for b in bad))
 
-        run_bg(work, done, lambda m: (self.win.idle(), QMessageBox.warning(self, "出错了", m)))
+        run_bg(work, done, lambda m: (self.win.idle(), QMessageBox.warning(self, "Error", m)))
 
     def _open_dialog(self):
         exts = " ".join(f"*{e}" for c in codecs() for e in c.extensions)
-        files, _ = QFileDialog.getOpenFileNames(self, "选择笔刷文件", str(Path.home() / "Downloads"),
-                                                f"笔刷文件 ({exts});;所有文件 (*)")
+        files, _ = QFileDialog.getOpenFileNames(self, "Open brush files", str(Path.home() / "Downloads"),
+                                                f"Brush files ({exts});;All files (*)")
         if files:
             self.add_files([Path(f) for f in files])
 
@@ -358,8 +367,8 @@ class TransferPage(QWidget):
         self.source_token += 1
         token = self.source_token
         self.model.set_refs([], None)
-        self.title.setText(f"② 勾选要搬运的笔刷 — {cur.text()}")
-        self.status.setText("正在读取笔刷列表…")
+        self.title.setText(f"② Select brushes — {cur.text()}")
+        self.status.setText("Loading brushes…")
 
         def work():
             if kind == "app":
@@ -371,7 +380,7 @@ class TransferPage(QWidget):
                 return
             self._show_refs(refs, kind, obj)
 
-        run_bg(work, done, lambda m: self.status.setText("读取失败：" + m.splitlines()[0]))
+        run_bg(work, done, lambda m: self.status.setText("Could not load brushes — " + m.splitlines()[0]))
 
     @property
     def refs(self) -> list[BrushRef]:
@@ -397,9 +406,9 @@ class TransferPage(QWidget):
         log.info("showing %d brushes from %s", len(refs), ns)
         self.group.set_groups(r.group for r in refs)
         self.group.setVisible(self.group.has_groups)
-        self.empty_msg = "没有找到笔刷。"
+        self.empty_msg = "No brushes found."
         if not refs and kind == "app" and obj is not None and obj.adapter.id == "procreate":
-            self.empty_msg = "Procreate 只在 iPad 上运行：请在 iPad 上分享笔刷，把 .brushset / .brush 文件传到电脑后拖进来。"
+            self.empty_msg = "Share brushes from Procreate on your iPad, transfer the .brushset or .brush files to your Mac, then drop them here."
         self._update_count()
         self._filter()
         self.grid.scrollToTop()
@@ -409,10 +418,10 @@ class TransferPage(QWidget):
         self.proxy.set_filter(self.search.text(), self.group.current_group())
         total, shown = len(self.refs), self.proxy.rowCount()
         if not total:
-            self.status.setText(getattr(self, "empty_msg", "没有找到笔刷。"))
+            self.status.setText(getattr(self, "empty_msg", "No brushes found."))
         else:
-            head = f"共 {total} 个笔刷" + (f"，当前显示 {shown} 个" if shown != total else "")
-            self.status.setText(f"{head}。单击笔刷即可勾选 / 取消，按住 Shift 单击可连续勾选一串。")
+            head = f"{total} brushes" + (f", {shown} visible" if shown != total else "")
+            self.status.setText(f"{head}. Click to select or deselect. Shift-click to select a range.")
         self.grid.schedule_visible()
 
     def _check_all(self, on: bool):
@@ -426,14 +435,14 @@ class TransferPage(QWidget):
 
     def _update_count(self, *_):
         n = len(self.model.checked)
-        self.count.setText(f"已选 {n} 个")
-        self.go.setText(f"开始导入（{n}）" if n else "开始导入")
+        self.count.setText(f"{n} selected")
+        self.go.setText(f"Import ({n})" if n else "Import")
 
     # go --------------------------------------------------------------------------------------
     def _go(self):
         refs = self.checked_refs()
         if not refs:
-            QMessageBox.information(self, "还没选笔刷", "请先在中间勾选要搬运的笔刷。")
+            QMessageBox.information(self, "No brushes selected", "Select brushes in the center panel first.")
             return
         data = self.target.currentData()
         if not data:
@@ -441,14 +450,14 @@ class TransferPage(QWidget):
         kind, obj = data
         if kind == "codec":
             ext = obj.extensions[0] if obj.extensions else ""
-            default = export_dir("导出") / (refs[0].name if len(refs) == 1 else f"BrushBridge_{len(refs)}笔刷")
-            path, _ = QFileDialog.getSaveFileName(self, "导出为", str(default) + ext, f"{codec_label(obj)} (*{ext})")
+            default = export_dir("Export") / (refs[0].name if len(refs) == 1 else f"BrushBridge_{len(refs)}_brushes")
+            path, _ = QFileDialog.getSaveFileName(self, "Export as", str(default) + ext, f"{codec_label(obj)} (*{ext})")
             if not path:
                 return
             opts = {}
             if obj.id in EXPORT_VERSIONS:
                 app_name, key, choices = EXPORT_VERSIONS[obj.id]
-                label, ok = QInputDialog.getItem(self, "目标软件版本", f"要在哪个版本的 {app_name} 里使用？",
+                label, ok = QInputDialog.getItem(self, "Target version", f"Which version of {app_name} will you use?",
                                                  [c[0] for c in choices], 0, False)
                 if not ok:
                     return
@@ -460,13 +469,13 @@ class TransferPage(QWidget):
             target: DetectedApp = obj
             if target.install and target.adapter.is_running(target.install) and \
                     getattr(target.adapter, "requires_closed", False):
-                QMessageBox.information(self, "请先关闭软件",
-                                        f"导入 {target.label} 需要先关闭它。\n请保存作品并关闭 {target.adapter.name}，然后再点「开始导入」。")
+                QMessageBox.information(self, "Close the app first",
+                                        f"Save your work and close {target.adapter.name} before importing into {target.label}.\nThen click Import again.")
                 return
             opts = {"direct": True} if kind == "app_direct" else {}
             if opts and QMessageBox.question(
-                    self, "实验功能",
-                    f"将直接修改 {target.label} 的工具设置（会先自动备份）。\n请确认已经保存作品并关闭了软件。继续吗？"
+                    self, "Experimental feature",
+                    f"Brush Bridge will back up and modify the tool settings for {target.label}.\nHave you saved your work and closed the app? Continue?"
             ) != QMessageBox.Yes:
                 return
             self._run_transfer(refs, lambda brushes: self._install(target, brushes, **opts))
@@ -474,9 +483,9 @@ class TransferPage(QWidget):
     def _export(self, c, brushes, path: Path, **opts):
         files = convert.export(brushes, c.id, path, **opts)
         notes = sorted({n for b in brushes for n in b.notes})
-        msg = f"已导出 {len(brushes)} 个笔刷。"
+        msg = f"Brushes exported: {len(brushes)}."
         if notes:
-            msg += "\n\n转换提示：\n· " + "\n· ".join(notes)
+            msg += "\n\nConversion notes\n· " + "\n· ".join(notes)
         return True, msg, files, False
 
     def _install(self, target: DetectedApp, brushes, **opts):
@@ -484,16 +493,16 @@ class TransferPage(QWidget):
         return res.ok, res.message, res.files, res.needs_app_closed
 
     def _run_transfer(self, refs, action):
-        self.win.busy(f"正在搬运 {len(refs)} 个笔刷…")
+        self.win.busy(f"Transferring brushes ({len(refs)})…")
         self.go.setEnabled(False)
 
         def work():
             brushes, errors = convert.load_brushes(refs)
             if not brushes:
-                return False, "所选笔刷都读取失败：\n" + "\n".join(errors), [], False
+                return False, "Could not read any selected brushes.\n" + "\n".join(errors), [], False
             ok, msg, files, needs_closed = action(brushes)
             if errors:
-                msg += "\n\n以下笔刷读取失败：\n" + "\n".join(errors)
+                msg += "\n\nCould not read these brushes:\n" + "\n".join(errors)
             return ok, msg, files, needs_closed
 
         def done(res):
@@ -501,7 +510,7 @@ class TransferPage(QWidget):
             self.go.setEnabled(True)
             ok, msg, files, needs_closed = res
             if needs_closed:
-                QMessageBox.information(self, "请先关闭软件", msg)
+                QMessageBox.information(self, "Close the app first", msg)
                 return
             result_dialog(self, ok, msg, [Path(f) for f in files])
             self.win.refresh_apps(quiet=True)
@@ -509,7 +518,7 @@ class TransferPage(QWidget):
         def fail(m):
             self.win.idle()
             self.go.setEnabled(True)
-            QMessageBox.warning(self, "出错了", m)
+            QMessageBox.warning(self, "Error", m)
 
         run_bg(work, done, fail)
 
@@ -523,15 +532,15 @@ class AppsPage(QWidget):
         self.win = win
         v = QVBoxLayout(self)
         head = QHBoxLayout()
-        t = QLabel("电脑上的绘画软件")
+        t = QLabel("Drawing apps on this computer")
         t.setObjectName("title")
         head.addWidget(t, 1)
-        b = QPushButton("重新检测")
+        b = QPushButton("Rescan")
         b.clicked.connect(lambda: win.refresh_apps())
         head.addWidget(b)
         v.addLayout(head)
         self.table = QTableWidget(0, 4)
-        self.table.setHorizontalHeaderLabels(["软件", "版本", "状态", "笔刷保存位置 / 说明"])
+        self.table.setHorizontalHeaderLabels(["App", "Version", "Status", "Brush folder or details"])
         self.table.horizontalHeader().setSectionResizeMode(3, QHeaderView.Stretch)
         self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
         self.table.verticalHeader().setVisible(False)
@@ -539,7 +548,8 @@ class AppsPage(QWidget):
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.cellDoubleClicked.connect(self._open)
         v.addWidget(self.table, 1)
-        h = QLabel("双击一行可以打开该软件的笔刷文件夹。")
+        h = QLabel("Double-click a row to open the app’s brush folder.")
+        h.setWordWrap(True)
         h.setObjectName("hint")
         v.addWidget(h)
         self.rows: list[DetectedApp] = []
@@ -550,18 +560,18 @@ class AppsPage(QWidget):
         for r, d in enumerate(detected):
             i = d.install
             name = i.name if i else d.adapter.name
-            ver = (i.version or "未知") if i else "—"
+            ver = (i.version or "Unknown") if i else "—"
             if not d.adapter.desktop:
                 status = "📱 iPad"
             elif i:
-                status = "🟢 运行中" if i.running else "已安装"
+                status = "🟢 Running" if i.running else "Installed"
             else:
-                status = "未安装"
+                status = "Not installed"
             where = str(i.data_dir) if i and i.data_dir else d.note
             for c, text in enumerate((name, ver, status, where)):
                 item = QTableWidgetItem(text)
                 if not i and d.adapter.desktop:
-                    item.setForeground(QColor("#999"))
+                    item.setForeground(QColor("#a2adbf"))
                 self.table.setItem(r, c, item)
 
     def _open(self, row: int, _col: int):
@@ -604,13 +614,13 @@ class DiagnosePage(QWidget):
         self.win = win
         self.info: Optional[FileInfo] = None
         v = QVBoxLayout(self)
-        t = QLabel("笔刷导入不进去？在这里检查并自动修复")
+        t = QLabel("Check and repair brushes that failed to import")
         t.setObjectName("title")
         v.addWidget(t)
-        self.zone = DropZone("把导入失败的笔刷文件拖到这里\n（或点击下面的按钮选择文件）")
+        self.zone = DropZone("Drop a brush file here\nor choose a file below")
         self.zone.dropped.connect(lambda ps: ps and self.check(ps[0]))
         v.addWidget(self.zone)
-        pick = QPushButton("选择文件…")
+        pick = QPushButton("Choose file…")
         pick.clicked.connect(self._pick)
         v.addWidget(pick, 0, Qt.AlignLeft)
         self.report = QTextBrowser()
@@ -619,12 +629,12 @@ class DiagnosePage(QWidget):
         v.addLayout(self.fixes)
 
     def _pick(self):
-        f, _ = QFileDialog.getOpenFileName(self, "选择笔刷文件", str(Path.home() / "Downloads"))
+        f, _ = QFileDialog.getOpenFileName(self, "Open brush files", str(Path.home() / "Downloads"))
         if f:
             self.check(Path(f))
 
     def check(self, path: Path):
-        self.report.setHtml(f"<p>正在检查 {path.name} …</p>")
+        self.report.setHtml(f"<p>Checking {path.name}…</p>")
         detected = self.win.detected
 
         def work():
@@ -638,19 +648,19 @@ class DiagnosePage(QWidget):
             if w:
                 w.deleteLater()
         if info is None:
-            self.report.setHtml(f"<h3>{path.name}</h3><p>❌ 无法识别这个文件。支持的格式：</p><ul>" +
+            self.report.setHtml(f"<h3>{path.name}</h3><p>❌ File not recognized. Supported formats:</p><ul>" +
                                 "".join(f"<li>{c.name}</li>" for c in codecs()) + "</ul>")
             return
-        rows = "".join(f"<tr><td style='color:#666;padding-right:12px'>{k}</td><td>{v}</td></tr>" for k, v in
-                       [("格式", info.format_name), ("版本", info.version or "—"),
-                        ("笔刷数量", str(info.brush_count) if info.brush_count >= 0 else "—"), *info.details.items()])
+        rows = "".join(f"<tr><td style='color:#b4bfd1;padding-right:12px'>{k}</td><td>{v}</td></tr>" for k, v in
+                       [("Format", info.format_name), ("Version", info.version or "—"),
+                        ("Brush count", str(info.brush_count) if info.brush_count >= 0 else "—"), *info.details.items()])
         html = f"<h3>{path.name}</h3><table>{rows}</table>"
         if info.problems:
-            html += "<h4>⚠️ 发现的问题</h4><ul>" + "".join(f"<li>{p}</li>" for p in info.problems) + "</ul>"
+            html += "<h4>⚠️ Issues found</h4><ul>" + "".join(f"<li>{p}</li>" for p in info.problems) + "</ul>"
         else:
-            html += "<p>✅ 没有发现兼容性问题。如果仍然导入失败，请确认是拖到了正确的面板（例如 CSP 要拖到「辅助工具」面板）。</p>"
+            html += "<p>✅ No compatibility issues found. If the import still fails, check the destination panel. In CSP, use the Sub Tool panel.</p>"
         if info.fixes:
-            html += "<p>可以点击下面的按钮自动修复：</p>"
+            html += "<p>Choose a repair below.</p>"
         self.report.setHtml(html)
         for fx in info.fixes:
             b = QPushButton(f"🔧 {fx.title}")
@@ -660,14 +670,14 @@ class DiagnosePage(QWidget):
         self.fixes.addStretch(1)
 
     def _apply(self, path: Path, fx):
-        out = export_dir("修复后的笔刷")
-        self.win.busy("正在修复…")
+        out = export_dir("Repaired brushes")
+        self.win.busy("Repairing…")
 
         def done(files):
             self.win.idle()
-            result_dialog(self, True, f"已生成修复后的文件，请导入这个新文件：\n{files[0].name}" if files else "完成", files)
+            result_dialog(self, True, f"Import the repaired file:\n{files[0].name}" if files else "Done", files)
 
-        run_bg(lambda: fx.apply(path, out), done, lambda m: (self.win.idle(), QMessageBox.warning(self, "修复失败", m)))
+        run_bg(lambda: fx.apply(path, out), done, lambda m: (self.win.idle(), QMessageBox.warning(self, "Repair failed", m)))
 
 
 # ---------------------------------------------------------------------------------------------
@@ -676,7 +686,7 @@ class DiagnosePage(QWidget):
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle(f"Brush Bridge 笔刷桥 {__version__} — 在绘画软件之间搬运笔刷")
+        self.setWindowTitle(f"Brush Bridge {__version__} — Transfer brushes between apps")
         self.resize(1200, 760)
         self.setAcceptDrops(True)
         self.detected: list[DetectedApp] = []
@@ -684,32 +694,32 @@ class MainWindow(QMainWindow):
         self.transfer = TransferPage(self)
         self.apps_page = AppsPage(self)
         self.diag = DiagnosePage(self)
-        self.tabs.addTab(self.transfer, "🖌 笔刷搬家")
-        self.tabs.addTab(self.apps_page, "💻 我的软件")
-        self.tabs.addTab(self.diag, "🔧 修复导入问题")
+        self.tabs.addTab(self.transfer, "🖌 Transfer Brushes")
+        self.tabs.addTab(self.apps_page, "💻 My Apps")
+        self.tabs.addTab(self.diag, "🔧 Repair Imports")
         self.setCentralWidget(self.tabs)
-        self.statusBar().showMessage("正在检测电脑上的绘画软件…")
+        self.statusBar().showMessage("Looking for drawing apps…")
         QTimer.singleShot(50, self.refresh_apps)
 
     def busy(self, text: str):
         self.statusBar().showMessage(text)
         QApplication.setOverrideCursor(Qt.BusyCursor)
 
-    def idle(self, text: str = "就绪"):
+    def idle(self, text: str = "Ready"):
         self.statusBar().showMessage(text)
         while QApplication.overrideCursor() is not None:
             QApplication.restoreOverrideCursor()
 
     def refresh_apps(self, quiet: bool = False):
         if not quiet:
-            self.statusBar().showMessage("正在检测电脑上的绘画软件…")
+            self.statusBar().showMessage("Looking for drawing apps…")
 
         def done(detected):
             self.detected = detected
             self.transfer.set_detected(detected)
             self.apps_page.set_detected(detected)
             n = sum(1 for d in detected if d.install)
-            self.statusBar().showMessage(f"找到 {n} 个绘画软件。")
+            self.statusBar().showMessage(f"Drawing apps found: {n}.")
             if not quiet and self.transfer.sources.currentRow() < 0:
                 for i in range(self.transfer.sources.count()):
                     if self.transfer.sources.item(i).data(ROLE_SRC):
@@ -752,8 +762,26 @@ def main(argv: Optional[list[str]] = None) -> int:
     sys.setswitchinterval(0.0005)
     argv = sys.argv if argv is None else argv
     app = QApplication(argv)
+    # Keep native controls consistent with the dark surfaces in STYLE (Qt 6.8+).
+    if sys.platform == "darwin" and hasattr(app.styleHints(), "setColorScheme"):
+        app.styleHints().setColorScheme(Qt.ColorScheme.Dark)
+    app.setStyle("Fusion")
+    palette = app.palette()
+    for role, color in {
+        QPalette.Window: "#191c23", QPalette.WindowText: "#f4f6fb",
+        QPalette.Base: "#222730", QPalette.AlternateBase: "#2b313d",
+        QPalette.Text: "#f4f6fb", QPalette.PlaceholderText: "#a2adbf",
+        QPalette.Button: "#343c4b", QPalette.ButtonText: "#f4f6fb",
+        QPalette.Highlight: "#265bc3", QPalette.HighlightedText: "#ffffff",
+        QPalette.ToolTipBase: "#343c4b", QPalette.ToolTipText: "#f4f6fb",
+        QPalette.Link: "#91bcff", QPalette.LinkVisited: "#cab6ff",
+    }.items():
+        palette.setColor(role, QColor(color))
+    for role in (QPalette.Text, QPalette.ButtonText, QPalette.WindowText):
+        palette.setColor(QPalette.Disabled, role, QColor("#a2adbf"))
+    app.setPalette(palette)
     app.setApplicationName("Brush Bridge")
-    f = QFont("Microsoft YaHei UI")
+    f = QFont(app.font())
     f.setPointSize(10)
     app.setFont(f)
     app.setStyleSheet(STYLE)

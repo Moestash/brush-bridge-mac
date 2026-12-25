@@ -47,9 +47,9 @@ def cmd_list(a) -> int:
 def cmd_diagnose(a) -> int:
     info = convert.diagnose(Path(a.file))
     if info is None:
-        _out("无法识别的文件")
+        _out("Unknown file")
         return 1
-    _out(f"{info.format_name}  版本 {info.version}")
+    _out(f"{info.format_name}  version {info.version}")
     for k, v in info.details.items():
         _out(f"  {k}: {v}")
     for p in info.problems:

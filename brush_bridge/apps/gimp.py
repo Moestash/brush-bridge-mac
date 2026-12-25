@@ -127,7 +127,7 @@ class GimpAdapter(AppAdapter):
             return []
         refs: list[BrushRef] = []
         for f in sorted(p for p in bdir.rglob("*") if p.is_file() and p.suffix.lower() in BRUSH_EXTS):
-            group = "我的笔刷" if f.parent == bdir else f.parent.name
+            group = "My Brushes" if f.parent == bdir else f.parent.name
             if f.suffix.lower() == ".abr":
                 try:
                     for r in codec("abr").list_refs(f):
@@ -145,8 +145,8 @@ class GimpAdapter(AppAdapter):
         name = path.stem
         try:
             info = codec("gimp").sniff(path)
-            if info and info.details.get("名称"):
-                name = info.details["名称"]
+            if info and info.details.get("Name"):
+                name = info.details["Name"]
         except Exception:
             pass
 
@@ -169,7 +169,7 @@ class GimpAdapter(AppAdapter):
 
     def install(self, inst: AppInstall, brushes: list[Brush], **options) -> InstallResult:
         if not brushes:
-            return InstallResult(False, "没有选择任何笔刷。")
+            return InstallResult(False, "No brushes selected.")
         stage = export_dir("GIMP") / time.strftime("%m%d-%H%M%S")
         stage.mkdir(parents=True, exist_ok=True)
         files: list[Path] = []
@@ -180,16 +180,16 @@ class GimpAdapter(AppAdapter):
         res = self.install_files(inst, files)
         notes = sorted({n for b in brushes for n in b.notes})
         if notes:
-            res.message += "\n\n转换提示：\n· " + "\n· ".join(notes)
+            res.message += "\n\nConversion notes\n· " + "\n· ".join(notes)
         return res
 
     def install_files(self, inst: AppInstall, files: list[Path]) -> InstallResult:
         files = [Path(f) for f in files]
         ok_files = [f for f in files if f.suffix.lower() in BRUSH_EXTS]
         if not ok_files:
-            return InstallResult(False, "GIMP 只能导入 .gbr、.gih、.vbr 或 .abr 笔刷文件。", files=files)
+            return InstallResult(False, "GIMP accepts .gbr, .gih, .vbr and .abr files.", files=files)
         if not inst.data_dir:
-            return InstallResult(False, "找不到 GIMP 的笔刷文件夹，请手动把下面的文件复制到 GIMP 的 brushes 文件夹。",
+            return InstallResult(False, "GIMP brush folder missing. Copy the files below into GIMP’s brushes folder.",
                                  files=ok_files)
         bdir = Path(inst.data_dir)
         installed: list[Path] = []
@@ -200,10 +200,10 @@ class GimpAdapter(AppAdapter):
                 shutil.copy2(f, dest)
                 installed.append(dest)
         except OSError as e:
-            return InstallResult(False, f"无法写入 GIMP 笔刷文件夹：{e}\n请手动把下面的文件复制到 GIMP 的 brushes 文件夹。",
+            return InstallResult(False, f"Could not write to GIMP’s brush folder: {e}\nCopy the files below into the brushes folder manually.",
                                  files=ok_files)
         if self.is_running(inst):
-            tail = "GIMP 正在运行：请在「笔刷」面板底部点击「刷新笔刷」按钮，新笔刷就会出现。"
+            tail = "Click Refresh Brushes at the bottom of GIMP’s Brushes panel."
         else:
-            tail = "下次启动 GIMP 时新笔刷会出现在「笔刷」面板中。"
-        return InstallResult(True, f"已安装到 GIMP 笔刷文件夹：{bdir}\n{tail}", files=installed)
+            tail = "The brushes will appear in the Brushes panel next time GIMP starts."
+        return InstallResult(True, f"Installed in GIMP’s brush folder: {bdir}\n{tail}", files=installed)

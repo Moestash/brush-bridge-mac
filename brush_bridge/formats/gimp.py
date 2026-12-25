@@ -323,7 +323,7 @@ def _gbr_to_brush(b: GbrBrush, name: str, path: Path, fmt_version: str, index: i
     br.source = BrushSource(app="gimp", format="gimp", version=fmt_version, path=str(path), index=index,
                             native={"spacing_percent": b.spacing, "bytes": b.bytes})
     if b.color is not None:
-        br.warn("这是 GIMP 彩色笔刷，颜色信息已丢弃，只保留了笔刷形状（透明度）。")
+        br.warn("Kept only the opacity mask of this GIMP color brush.")
     return br
 
 
@@ -332,7 +332,7 @@ def _vbr_to_brush(v: VbrBrush, path: Path) -> Brush:
                roundness=1.0 / max(1.0, v.aspect), angle=v.angle, spacing=max(0.01, v.spacing / 100.0))
     if v.shape != "circle" or v.spikes > 2:
         br.tips = [render_vbr(v)]
-        br.warn(f"GIMP 生成笔刷的形状“{v.shape}”已转换为位图笔尖。")
+        br.warn(f"Rasterized GIMP shape {v.shape}.")
     br.source = BrushSource(app="gimp", format="gimp", version=f"VBR {v.version}", path=str(path),
                             native={"vbr": v.__dict__.copy()})
     return br
@@ -344,17 +344,17 @@ def _gih_to_brush(name: str, params: dict[str, str], cells: list[GbrBrush], path
                size_px=float(max(max(c.size) for c in cells)),
                spacing=max(0.01, cells[0].spacing / 100.0), tip_order=_sel_to_order(sel))
     if sel == "angular":
-        br.warn("GIMP 动态笔刷按笔画方向选择笔尖，已改为依次使用各笔尖。")
+        br.warn("Replaced direction-based GIMP tip selection with sequential selection.")
     elif sel in ("velocity", "pressure", "xtilt", "ytilt"):
-        br.warn(f"GIMP 动态笔刷按“{sel}”选择笔尖，已改为随机使用各笔尖。")
+        br.warn(f"Replaced GIMP tip selection {sel} with random selection.")
     try:
         dim = int(params.get("dim", "1"))
     except ValueError:
         dim = 1
     if dim > 1:
-        br.warn("该 GIMP 动态笔刷有多个选择维度，已合并为一组笔尖。")
+        br.warn("Merged multiple GIMP selection dimensions into one tip set.")
     if any(c.color is not None for c in cells):
-        br.warn("这是 GIMP 彩色笔刷，颜色信息已丢弃，只保留了笔刷形状（透明度）。")
+        br.warn("Kept only the opacity mask of this GIMP color brush.")
     br.source = BrushSource(app="gimp", format="gimp", version="GIH", path=str(path),
                             native={"gih_params": dict(params)})
     return br
@@ -393,25 +393,25 @@ def brush_to_vbr(b: Brush) -> VbrBrush:
 def _warn_lossy(b: Brush) -> None:
     lost = []
     if b.size_dynamic.is_active() or b.opacity_dynamic.is_active() or b.flow_dynamic.is_active():
-        lost.append("压感/动态")
+        lost.append("Pressure and dynamics")
     if b.texture is not None:
-        lost.append("纹理")
+        lost.append("Texture")
     if b.scatter > 0 or b.angle_jitter > 0:
-        lost.append("散布/角度抖动")
+        lost.append("Scatter and angle jitter")
     if b.dual is not None:
-        lost.append("双重笔刷")
+        lost.append("Dual brush")
     if b.color.is_active():
-        lost.append("颜色动态")
+        lost.append("Color dynamics")
     if b.edge.is_active():
-        lost.append("边缘加深/湿边")
+        lost.append("Dark or wet edges")
     if lost:
-        b.warn("GIMP 笔刷文件只保存笔尖形状和间距，" + "、".join(lost) + "需要在 GIMP 的“绘画动态”中自行设置。")
+        b.warn("GIMP brush files store only tip shape and spacing. Configure " + ", ".join(lost) + " in GIMP Paint Dynamics.")
 
 
 @register_codec
 class GimpCodec(FormatCodec):
     id = "gimp"
-    name = "GIMP 笔刷 (.gbr/.gih/.vbr)"
+    name = "GIMP brushes (.gbr/.gih/.vbr)"
     extensions = (".gbr", ".gih", ".vbr")
     can_read = True
     can_write = True
@@ -431,8 +431,8 @@ class GimpCodec(FormatCodec):
             except GimpFormatError:
                 return None
             info = FileInfo(path, self.id, self.name, f"VBR {v.version}", 1,
-                            details={"类型": "GIMP 生成笔刷", "形状": v.shape, "半径": f"{v.radius:g}px"})
-            info.fixes.append(Fix("转换为 GBR", "把参数化的生成笔刷渲染成普通位图笔刷（.gbr），方便 Krita 等软件导入。",
+                            details={"Type": "GIMP generated brush", "Shape": v.shape, "Radius": f"{v.radius:g}px"})
+            info.fixes.append(Fix("Convert to GBR", "Render the generated brush as a bitmap (.gbr) for Krita and other apps.",
                                   _fix_vbr_to_gbr))
             return info
         try:
@@ -440,14 +440,14 @@ class GimpCodec(FormatCodec):
             if h["version"] == 1 and ext != ".gbr":  # v1 has no magic number: trust the extension only
                 raise GimpFormatError("unverified GBR v1")
             info = FileInfo(path, self.id, self.name, f"GBR v{h['version']}", 1,
-                            details={"类型": "GIMP 位图笔刷", "名称": h.get("name", ""), "尺寸": f"{h['width']}x{h['height']}",
-                                     "颜色": "彩色" if h["bytes"] == 4 else "灰度", "间距": f"{h['spacing']}%"})
+                            details={"Type": "GIMP bitmap brush", "Name": h.get("name", ""), "Dimensions": f"{h['width']}x{h['height']}",
+                                     "Color": "Color" if h["bytes"] == 4 else "Grayscale", "Spacing": f"{h['spacing']}%"})
             if h["version"] == 3:
-                info.details["来源"] = "CinePaint (16 位浮点)"
-                info.problems.append("这是 CinePaint 的 16 位浮点笔刷（GBR v3），只有 GIMP 能读取，Krita 不支持。")
-                info.fixes.append(Fix("转换为标准 GBR v2", "转换为 8 位灰度 GBR v2，所有软件都能导入。", _fix_to_gbr_v2))
+                info.details["Source"] = "CinePaint (16-bit float)"
+                info.problems.append("Only GIMP can read this 16-bit CinePaint brush (GBR v3). Krita cannot import it.")
+                info.fixes.append(Fix("Convert to standard GBR v2", "Convert to widely supported 8-bit grayscale GBR v2.", _fix_to_gbr_v2))
             elif h["version"] == 1:
-                info.fixes.append(Fix("升级为 GBR v2", "旧版 GBR v1 没有间距信息，升级为 v2 格式。", _fix_to_gbr_v2))
+                info.fixes.append(Fix("Upgrade to GBR v2", "GBR v1 lacks spacing information. Upgrade to v2.", _fix_to_gbr_v2))
             return info
         except GimpFormatError:
             pass
@@ -457,8 +457,8 @@ class GimpCodec(FormatCodec):
             except (GimpFormatError, struct.error):
                 return None
             return FileInfo(path, self.id, self.name, "GIH", 1,
-                            details={"类型": "GIMP 动态笔刷（图像管道）", "笔尖数": str(len(cells)),
-                                     "选择方式": params.get("sel0", "?"), "名称": name})
+                            details={"Type": "GIMP animated brush (image pipe)", "Tip count": str(len(cells)),
+                                     "Selection mode": params.get("sel0", "?"), "Name": name})
         return None
 
     # -- read -----------------------------------------------------------------------------------
@@ -499,9 +499,9 @@ class GimpCodec(FormatCodec):
                                                int(round(b.spacing * 100)))
             _warn_lossy(b)
             if b.roundness < 0.99 and b.tips:
-                b.warn("GIMP 位图笔刷不保存“圆度”，请在 GIMP 工具选项的“纵横比”中调整。")
+                b.warn("Set roundness using Aspect Ratio in GIMP Tool Options.")
             if abs(b.angle) > 0.5 and b.tips:
-                b.warn("GIMP 位图笔刷不保存角度，请在 GIMP 工具选项的“角度”中调整。")
+                b.warn("Set the angle in GIMP Tool Options.")
             if single:
                 target = out_path.with_suffix(ext)
             else:
@@ -514,12 +514,12 @@ class GimpCodec(FormatCodec):
         v = info.version
         if app_id == "krita":
             if v.startswith("VBR"):
-                return "Krita 不能导入 GIMP 生成笔刷（.vbr），请先转换为 .gbr。"
+                return "Convert GIMP generated brushes (.vbr) to .gbr before importing into Krita."
             if v == "GBR v3":
-                return "Krita 不支持 CinePaint 16 位浮点笔刷（GBR v3），请先转换为标准 GBR v2。"
+                return "Convert CinePaint GBR v3 to standard GBR v2 before importing into Krita."
         if app_id == "gimp":
             if v == "VBR 1.5" and app_version and _major_minor(app_version) < (2, 4):
-                return "GIMP 2.4 之前的版本不支持带形状/尖角的生成笔刷（VBR 1.5）。"
+                return "Generated brushes with shapes or spikes (VBR 1.5) require GIMP 2.4 or later."
         return None
 
 

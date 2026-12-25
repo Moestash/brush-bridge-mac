@@ -42,14 +42,15 @@ ROLE_GROUP = Qt.UserRole + 3
 # imaging
 # ---------------------------------------------------------------------------------------------
 def pil_to_qimage(img: Image.Image, size: int = THUMB) -> QImage:
-    """Square white thumbnail. Safe to call from worker threads (QImage only, no QPixmap)."""
-    if img.mode == "L":  # tip mask: 255 = paint → show dark paint on white
+    """Square thumbnail. Safe to call from worker threads (QImage only, no QPixmap)."""
+    mask = img.mode == "L"
+    if mask:  # tip mask: 255 = paint → show light paint on charcoal
         a = ImageOps.autocontrast(img, cutoff=0.5) if img.getextrema()[1] < 250 else img
-        img = Image.new("RGBA", a.size, (30, 30, 36, 0))
+        img = Image.new("RGBA", a.size, (236, 240, 249, 0))
         img.putalpha(a)
     img = img.convert("RGBA")
     img.thumbnail((size - 8, size - 8), Image.LANCZOS)
-    bg = Image.new("RGBA", (size, size), (255, 255, 255, 255))
+    bg = Image.new("RGBA", (size, size), (32, 36, 44, 255) if mask else (255, 255, 255, 255))
     bg.alpha_composite(img, ((size - img.width) // 2, (size - img.height) // 2))
     data = bg.tobytes("raw", "RGBA")
     return QImage(data, size, size, QImage.Format_RGBA8888).copy()
@@ -455,11 +456,11 @@ class BrushDelegate(QStyledItemDelegate):
         painter.setRenderHint(QPainter.Antialiasing, True)
         # card
         if checked:
-            bg, pen = QColor("#e3ecff"), QPen(ACCENT, 2.5)
+            bg, pen = QColor("#243e66"), QPen(ACCENT, 2.5)
         elif hover:
-            bg, pen = QColor("#f3f6fc"), QPen(QColor("#b8c8ec"), 1.2)
+            bg, pen = QColor("#343c4b"), QPen(QColor("#889dc0"), 1.2)
         else:
-            bg, pen = QColor("#ffffff"), QPen(QColor("#e6e6ec"), 1)
+            bg, pen = QColor("#292f3a"), QPen(QColor("#434d60"), 1)
         if focus and not checked:
             pen = QPen(QColor("#8fa9e6"), 1.2, Qt.DashLine)
         painter.setPen(pen)
@@ -473,7 +474,7 @@ class BrushDelegate(QStyledItemDelegate):
             painter.drawPixmap(tr, pm)
         else:
             painter.setPen(Qt.NoPen)
-            painter.setBrush(QColor("#f2f2f5"))
+            painter.setBrush(QColor("#20242c"))
             painter.drawRoundedRect(QRectF(tr), 6, 6)
             painter.setPen(QColor("#b5b5bd"))
             painter.drawText(tr, Qt.AlignCenter, "…")
@@ -493,8 +494,8 @@ class BrushDelegate(QStyledItemDelegate):
             painter.setBrush(Qt.NoBrush)
             painter.drawPath(path)
         else:
-            painter.setPen(QPen(QColor("#6f7a90") if hover else QColor("#a3abbb"), 1.6))
-            painter.setBrush(QColor(255, 255, 255, 235))
+            painter.setPen(QPen(QColor("#95bdff") if hover else QColor("#a3abbb"), 1.6))
+            painter.setBrush(QColor(30, 36, 46, 245))
             painter.drawRoundedRect(cb, 5, 5)
 
         # name (up to two lines)
@@ -505,7 +506,7 @@ class BrushDelegate(QStyledItemDelegate):
         fm = QFontMetrics(font)
         text_w = r.width() - 8
         l1, l2 = self._split(fm, self.model.refs[row].name or "", text_w)
-        painter.setPen(QColor("#1d4fc4") if checked else QColor("#222"))
+        painter.setPen(QColor("#d1e3ff") if checked else QColor("#f4f6fb"))
         y = tr.bottom() + 5
         painter.drawText(QRect(r.left() + 4, y, text_w, fm.height()), Qt.AlignHCenter | Qt.AlignVCenter, l1)
         if l2:
@@ -651,7 +652,7 @@ class BrushGridView(QListView):
 # group tree
 # ---------------------------------------------------------------------------------------------
 ROLE_PATH = Qt.UserRole + 10
-UNGROUPED = "未分组"
+UNGROUPED = "Ungrouped"
 
 
 class GroupTree(QTreeWidget):
@@ -692,19 +693,19 @@ class GroupTree(QTreeWidget):
                 counts[p] += 1
         self.blockSignals(True)
         self.clear()
-        root = QTreeWidgetItem([f"全部笔刷（{len(groups)}）"])
+        root = QTreeWidgetItem([f"All brushes ({len(groups)})"])
         root.setData(0, ROLE_PATH, None)
         self.addTopLevelItem(root)
         items: dict[str, QTreeWidgetItem] = {}
         for p in order:
             parts = split_group(p)
             parent = items.get(GROUP_SEP.join(parts[:-1]), root)
-            it = QTreeWidgetItem(parent, [f"{parts[-1]}（{counts[p]}）"])
+            it = QTreeWidgetItem(parent, [f"{parts[-1]} ({counts[p]})"])
             it.setData(0, ROLE_PATH, p)
             it.setToolTip(0, p)
             items[p] = it
         if ungrouped and order:
-            it = QTreeWidgetItem(root, [f"{UNGROUPED}（{ungrouped}）"])
+            it = QTreeWidgetItem(root, [f"{UNGROUPED} ({ungrouped})"])
             it.setData(0, ROLE_PATH, "")
         root.setExpanded(True)
         if len(order) <= 40:

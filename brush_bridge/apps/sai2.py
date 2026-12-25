@@ -19,15 +19,15 @@ from ..core.system import IS_WINDOWS, file_version, find_programs
 from ..formats import sai2 as fmt
 
 EXE = "sai2.exe"
-DEFAULT_GROUP = "导入笔刷"
+DEFAULT_GROUP = "Import brushes"
 
 _WHERE = {
-    "scatter": "选择“散布”工具，在“散布形状”下拉列表里选择（画笔的“笔刷形态”下拉列表里也能选）",
-    "brshape": "在画笔/水彩笔等工具的“笔刷形态”下拉列表里选择",
-    "blotmap": "在“笔刷形态”下拉列表的渗化类里选择",
-    "bristle": "在“笔刷形态”下拉列表的鬃毛类里选择",
-    "brushtex": "在工具的“笔刷纹理”下拉列表里选择",
-    "papertex": "在图层属性的“纸张质感”里选择",
+    "scatter": "Select Scatter and choose a Scatter Shape or use Brush Shape",
+    "brshape": "Choose a Brush Shape for the Brush or Watercolor tool",
+    "blotmap": "Choose a bleed shape under Brush Shape",
+    "bristle": "Choose a bristle shape under Brush Shape",
+    "brushtex": "Choose a Brush Texture",
+    "papertex": "Choose a Paper Texture in Layer Properties",
 }
 
 
@@ -114,7 +114,7 @@ class Sai2Adapter(AppAdapter):
             display = reg.version if reg else ""
             saier = "saier" in d.name.lower() or (d / "汉化说明.txt").exists()
             data_dir, legacy = data_dir_for(d, build)
-            name = self.name + ("（Saier 汉化版）" if saier else "")
+            name = self.name + (" (Saier Chinese edition)" if saier else "")
             res.append(AppInstall(
                 app_id=self.id, name=name, version=build or display or file_version(exe), exe=exe,
                 data_dir=data_dir, running=self.is_running(AppInstall(self.id, name, "", exe)),
@@ -131,12 +131,12 @@ class Sai2Adapter(AppAdapter):
 
     def install(self, inst: AppInstall, brushes: list[Brush], **options) -> InstallResult:
         if not brushes:
-            return InstallResult(False, "没有要安装的笔刷。")
+            return InstallResult(False, "No brushes to install.")
         root = Path(inst.data_dir) if inst.data_dir else None
         legacy = bool(inst.extra.get("legacy_layout"))
         if root is None or not root.is_dir() or (not legacy and not fmt.is_settings_root(root)):
-            return InstallResult(False, "没有找到 SAI2 的设置文件夹（文档\\SYSTEMAX Software Development\\SAIv2\\settings）。"
-                                        "请先启动并关闭一次 SAI2，让它创建设置文件夹后再安装。")
+            return InstallResult(False, "SAI2 settings folder missing (Documents/SYSTEMAX Software Development/SAIv2/settings). "
+                                        "Start and close SAI2 once to create the folder, then try again.")
         running = self.is_running(inst)
         cat_dir = root / "custool" / "nrm"
         can_tools = options.get("create_tools", True) and not legacy and cat_dir.is_dir()
@@ -147,7 +147,7 @@ class Sai2Adapter(AppAdapter):
                                      first_id=fmt.next_tool_id(cat_dir) if make_tools else 1,
                                      prefer_native=options.get("prefer_native", True), legacy=legacy)
         except OSError as e:
-            return InstallResult(False, f"写入 SAI2 设置文件夹失败：{e}")
+            return InstallResult(False, f"Could not write SAI2 settings: {e}")
         files = list(res.files)
         backups: list[Path] = []
         tool_error = ""
@@ -170,29 +170,29 @@ class Sai2Adapter(AppAdapter):
 
         lines: list[str] = []
         if res.tools:
-            names = "、".join(n for _i, _p, n in res.tools[:8]) + ("等" if len(res.tools) > 8 else "")
-            lines.append(f"已在 SAI2 普通工具面板的工具组「{group}」里添加了 {len(res.tools)} 个自定义工具：{names}。"
-                         f"在工具面板上方的工具组标签里切换到「{group}」即可看到。")
+            names = ", ".join(n for _i, _p, n in res.tools[:8]) + (" and others" if len(res.tools) > 8 else "")
+            lines.append(f"Added {len(res.tools)} tools to SAI2’s {group} group: {names}. "
+                         f"Select the {group} tab above the tool panel.")
         if res.existing:
-            names = "、".join(n for _i, n in res.existing[:8]) + ("等" if len(res.existing) > 8 else "")
-            lines.append(f"这些工具之前已经安装过，没有重复添加：{names}。")
+            names = ", ".join(n for _i, n in res.existing[:8]) + (" and others" if len(res.existing) > 8 else "")
+            lines.append(f"Skipped previously installed tools: {names}.")
         by_kind: dict[str, list[str]] = {}
         for kind, name in res.assets:
             if name not in by_kind.setdefault(kind, []):
                 by_kind[kind].append(name)
         for kind, names in by_kind.items():
-            shown = "、".join(names[:8]) + ("等" if len(names) > 8 else "")
-            lines.append(f"{fmt.ASSET_LABELS[kind]}：{shown} —— {_WHERE[kind]}。")
+            shown = ", ".join(names[:8]) + (" and others" if len(names) > 8 else "")
+            lines.append(f"{fmt.ASSET_LABELS[kind]}: {shown} — {_WHERE[kind]}.")
         if blocked:
-            lines.append("SAI2 正在运行：形状和纹理已经复制好了，但自定义工具只能在 SAI2 关闭时写入"
-                         "（SAI2 退出时会覆盖工具设置）。请关闭 SAI2 后再安装一次来创建工具。")
+            lines.append("Shapes and textures copied. Close SAI2 before installing custom tools "
+                         "because it overwrites settings on exit. Then install again.")
         if legacy:
-            lines.append("这个版本的 SAI2 早于 2020-01-07，不支持自定义工具文件，只安装了形状和纹理，"
-                         "请在工具设置里手动选择它们。")
+            lines.append("This SAI2 build predates 2020-01-07 and supports only shapes and textures. "
+                         "Select them manually in tool settings.")
         if tool_error:
-            lines.append(f"创建自定义工具失败（已撤销）：{tool_error}")
+            lines.append(f"Could not create tools. Changes rolled back. {tool_error}")
         if backups:
-            lines.append(f"修改前的工具组文件已备份到：{backups[0].parent}")
+            lines.append(f"Tool group backup: {backups[0].parent}")
         build = inst.extra.get("build", "")
         feats = set()
         if "scatter" in by_kind:
@@ -203,15 +203,15 @@ class Sai2Adapter(AppAdapter):
             feats.add("custool")
         need = fmt.required_build(feats)
         if build and need and build < need:
-            lines.append(f"注意：当前 SAI2 版本（{build}）太旧，需要 {need} 或更新的版本才能使用这些形状，请升级 SAI2。")
+            lines.append(f"Upgrade SAI2 from {build} to {need} or later to use these shapes.")
         for s in res.skipped:
-            lines.append(f"跳过：{s}")
+            lines.append(f"Skipped: {s}")
         if not files and not res.assets and not res.existing:
-            msg = "\n".join(lines) or "没有安装任何内容。"
+            msg = "\n".join(lines) or "Nothing installed."
             if blocked:
-                msg = "SAI2 正在运行。请先关闭 SAI2 再安装（SAI2 退出时会覆盖自定义工具设置）。"
+                msg = "Close SAI2 before installation. It overwrites custom tool settings on exit."
             return InstallResult(False, msg, needs_app_closed=blocked)
-        lines.append("请重新启动 SAI2，新的笔刷才会出现。" if running else "启动 SAI2 后即可使用。")
+        lines.append("Restart SAI2 to see the new brushes." if running else "Start SAI2 to use the brushes.")
         return InstallResult(True, "\n".join(lines), files=files, needs_app_closed=blocked,
                              backup=backups[0] if backups else None)
 
@@ -234,5 +234,5 @@ class Sai2Adapter(AppAdapter):
             if kind and (kind, f.stem) not in used:
                 brushes.append(fmt.brush_from_asset(f, kind))
         if not brushes:
-            return InstallResult(False, "这些文件里没有可以安装到 SAI2 的笔刷。")
+            return InstallResult(False, "No brushes in these files can be installed in SAI2.")
         return self.install(inst, brushes)

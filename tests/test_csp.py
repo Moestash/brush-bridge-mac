@@ -172,7 +172,7 @@ def test_secondary_color_follows_tilt_and_pressure(tmp_path):
 def test_brush_size_clamped_to_csp_limit(tmp_path):
     b = Brush(name="巨大", size_px=6000)
     v = _variant(CspCodec().write([b], tmp_path / "big.sut")[0])
-    assert v["BrushSize"] == 2000 and any("上限" in n for n in b.notes)
+    assert v["BrushSize"] == 2000 and any("limit" in n for n in b.notes)
 
 
 def test_spray_area_and_particle_semantics(tmp_path):
@@ -307,7 +307,7 @@ def test_downgrade_fix(tmp_path):
                       variant_columns={"VariantID"} | {c for c, _t, _d in S.VARIANT_COLUMNS},
                       node_columns={c for c, _ in S.NODE_COLUMNS})
     problem = codec._problem(999, {"BrushFutureParam", "BrushSize"}, set(), target)
-    assert problem and "更新" in problem and "BrushFutureParam" in problem
+    assert problem and "newer" in problem and "BrushFutureParam" in problem
     fix = codec._downgrade_fix(target)
     out = fix.apply(src, tmp_path / "fixed")
     assert len(out) == 1 and out[0].exists()
@@ -362,7 +362,7 @@ def test_export_strategy_b(tmp_path):
 
     tip = Image.new("L", (16, 16), 255)
     res = app("csp").install(_inst(), [_synthetic(), Brush(name="自定义", tips=[tip])], out_dir=tmp_path)
-    assert res.ok and "子工具" in res.message
+    assert res.ok and "Sub Tool" in res.message
     assert sorted(p.suffix for p in res.files) == [".abr", ".sut", ".sut"]
     assert all(p.exists() for p in res.files)
 
@@ -375,7 +375,7 @@ def test_direct_requires_closed_app(tmp_path, monkeypatch):
     adapter = app("csp")
     monkeypatch.setattr(adapter, "is_running", lambda inst: True)
     res = adapter.install(_inst(todb, running=True), [_synthetic()], direct=True)
-    assert not res.ok and res.needs_app_closed and "关闭" in res.message
+    assert not res.ok and res.needs_app_closed and "Close" in res.message
     assert todb.read_bytes() == b"x"
 
 

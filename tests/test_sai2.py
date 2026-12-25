@@ -288,7 +288,7 @@ def test_write_package_and_read_back(tmp_path):
     pkg = tmp_path / "pkg"
     rel = {f.relative_to(pkg).as_posix() for f in files}
     assert {"scatter/测试散布.bmp", "scatter/测试散布.ini", "brushfom/brshape/测试形状.bmp",
-            "brushtex/噪点.bmp", "安装说明.txt"} <= rel
+            "brushtex/噪点.bmp", "Installation.txt"} <= rel
     assert len(list((pkg / "custool" / "nrm").glob("*.saitdat"))) == 5
     with Image.open(pkg / "brushtex" / "噪点.bmp") as im:
         assert im.size == (512, 512) and im.mode in ("L", "P")
@@ -341,14 +341,14 @@ def test_install_closed_creates_group_with_backups(settings, monkeypatch):
     before = _snapshot(settings)
     res = ad.install(_inst(settings), _brushes())
     assert res.ok and not res.needs_app_closed
-    assert "导入笔刷" in res.message and "散布形状" in res.message
+    assert "Import brushes" in res.message and "Scatter shape" in res.message
     nrm = settings / "custool" / "nrm"
     assert (settings / "scatter" / "测试散布 (2).bmp").is_file()
     assert (settings / "scatter" / "测试散布.bmp").read_bytes() == before["scatter/测试散布.bmp"]
     new_ids = sorted(int(f.stem) for f in nrm.glob("*.saitdat") if f.name not in ("1.saitdat", "2.saitdat"))
     assert new_ids[0] == 8  # after the highest id in custool and custool\bak
     groups = s.tool_groups(nrm)
-    assert [g[1] for g in groups] == ["基本", "导入笔刷"]
+    assert [g[1] for g in groups] == ["基本", "Import brushes"]
     assert [t for _s, t in groups[1][2]] == new_ids
     # existing files are only modified after a backup, all others untouched
     changed = {k for k, v in before.items() if (settings / k).read_bytes() != v}
@@ -356,14 +356,14 @@ def test_install_closed_creates_group_with_backups(settings, monkeypatch):
     assert res.backup and res.backup.read_bytes() == before["custool/nrm/_0.saitset"]
 
     refs = ad.list_brushes(_inst(settings))
-    group_refs = [r.name for r in refs if r.group.endswith("导入笔刷")]
+    group_refs = [r.name for r in refs if r.group.endswith("Import brushes")]
     assert group_refs == ["测试散布", "测试形状", "湿画笔", "圆头", "橡皮"]
     assert refs[0].thumbnail() is not None
     assert next(r for r in refs if r.name == "测试散布").load().count == 3
 
     # installing the same brushes again adds nothing new
     res2 = ad.install(_inst(settings), _brushes())
-    assert res2.ok and "没有重复添加" in res2.message
+    assert res2.ok and "Skipped previously installed" in res2.message
     assert len(list(nrm.glob("*.saitdat"))) == 2 + 5
 
 
@@ -373,7 +373,7 @@ def test_install_running_only_copies_assets(settings, monkeypatch):
     before = _snapshot(settings)
     res = ad.install(_inst(settings), _brushes())
     assert res.ok and res.needs_app_closed
-    assert "关闭 SAI2" in res.message and "重新启动" in res.message
+    assert "Close SAI2" in res.message and "Restart" in res.message
     after = _snapshot(settings)
     assert all(after[k] == v for k, v in before.items())
     assert not any(k.startswith("custool") for k in set(after) - set(before))
@@ -402,7 +402,7 @@ def test_install_legacy_layout(tmp_path, monkeypatch):
 
 def test_install_missing_settings(tmp_path):
     res = app("sai2").install(_inst(tmp_path / "missing"), _brushes())
-    assert not res.ok and "启动" in res.message
+    assert not res.ok and "Start" in res.message
 
 
 def test_install_files_from_package(settings, tmp_path, monkeypatch):
@@ -411,7 +411,7 @@ def test_install_files_from_package(settings, tmp_path, monkeypatch):
     codec("sai2").write(_brushes()[:2], tmp_path / "pkg")
     res = ad.install_files(_inst(settings), [tmp_path / "pkg"])
     assert res.ok
-    names = [r.name for r in ad.list_brushes(_inst(settings)) if r.group.endswith("导入笔刷")]
+    names = [r.name for r in ad.list_brushes(_inst(settings)) if r.group.endswith("Import brushes")]
     assert names == ["测试散布", "测试形状"]
     res = ad.install_files(_inst(settings), [tmp_path / "pkg" / "scatter" / "测试散布.bmp"])
     assert res.ok
@@ -439,5 +439,5 @@ def test_real_settings_copy(tmp_path, monkeypatch):
     monkeypatch.setattr(ad, "is_running", lambda inst: False)
     res = ad.install(_inst(copy), _brushes())
     assert res.ok
-    assert [r.name for r in ad.list_brushes(_inst(copy)) if r.group.endswith("导入笔刷")][:5] == \
+    assert [r.name for r in ad.list_brushes(_inst(copy)) if r.group.endswith("Import brushes")][:5] == \
         ["测试散布", "测试形状", "湿画笔", "圆头", "橡皮"]

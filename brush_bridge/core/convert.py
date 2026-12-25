@@ -37,9 +37,9 @@ def detect_all() -> list[DetectedApp]:
         if insts:
             found += [DetectedApp(a, i) for i in insts]
         elif not a.desktop:
-            found.append(DetectedApp(a, None, "仅 iPad 版，电脑上无法检测版本；可直接导入或导出 .brush/.brushset 文件"))
+            found.append(DetectedApp(a, None, "iPad only. Import or export .brush and .brushset files directly."))
         else:
-            missing.append(DetectedApp(a, None, "未在此电脑上找到"))
+            missing.append(DetectedApp(a, None, "Not found on this Mac"))
     return found + missing
 
 
@@ -57,13 +57,13 @@ def open_file(path: Path) -> OpenedFile:
     if info is None:
         hint = ""
         if zipfile.is_zipfile(path):
-            hint = "（这是一个压缩包，请先解压再拖入里面的笔刷文件）"
-        return OpenedFile(path, None, error=f"无法识别的文件格式{hint}")
+            hint = " (extract this archive first, then drop the brush files here)"
+        return OpenedFile(path, None, error=f"Unknown file format{hint}")
     try:
         refs = codec(info.format_id).list_refs(path)
     except Exception as e:
         log.exception("list %s", path)
-        return OpenedFile(path, info, error=f"读取失败：{e}")
+        return OpenedFile(path, info, error=f"Read failed: {e}")
     if info.brush_count < 0:
         info.brush_count = len(refs)
     return OpenedFile(path, info, refs)
@@ -95,7 +95,7 @@ def diagnose(path: Path, detected: Optional[list[DetectedApp]] = None) -> Option
         except Exception:
             msg = None
         if msg:
-            info.problems.append(f"{d.install.label}：{msg}")
+            info.problems.append(f"{d.install.label}: {msg}")
     return info
 
 
@@ -106,7 +106,7 @@ def load_brushes(refs: list[BrushRef]) -> tuple[list[Brush], list[str]]:
             brushes.append(r.load())
         except Exception as e:
             log.exception("load %s", r.name)
-            errors.append(f"「{r.name}」读取失败：{e}")
+            errors.append(f"Could not read {r.name}: {e}")
     return brushes, errors
 
 
@@ -124,11 +124,11 @@ def export(brushes: list[Brush], codec_id: str, out_path: Path, **options) -> li
 
 def install(target: DetectedApp, brushes: list[Brush], **options) -> InstallResult:
     if target.install is None:
-        return InstallResult(False, f"未在此电脑上找到 {target.adapter.name}。")
+        return InstallResult(False, f"{target.adapter.name} was not found on this Mac.")
     try:
         return target.adapter.install(target.install, brushes, **options)
     except NotImplementedError:
-        return InstallResult(False, f"暂不支持自动导入到 {target.adapter.name}，请使用「导出为文件」。")
+        return InstallResult(False, f"Automatic import into {target.adapter.name} is unavailable. Choose Export instead.")
     except Exception as e:
         log.exception("install into %s", target.adapter.id)
-        return InstallResult(False, f"导入 {target.label} 时出错：{e}")
+        return InstallResult(False, f"Could not import into {target.label}: {e}")

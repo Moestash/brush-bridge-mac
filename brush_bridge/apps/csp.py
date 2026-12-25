@@ -28,8 +28,8 @@ CSP_DIRECT_INSTALL_EXPERIMENTAL = True
 DEFAULT_GROUP = "brush-bridge"
 
 _REF_COLUMNS = ("BrushPatternImageArray", "TextureImage", "DualPatternImageArray", "DualTextureImage")
-_DRAG_HINT = ("导入方法：打开 Clip Studio Paint，先在「工具」面板选中要放入的工具（例如「毛笔」），"
-              "再把文件拖进「子工具」面板（注意不是「工具」面板）即可。")
+_DRAG_HINT = ("In Clip Studio Paint, select a tool such as Brush in the Tool palette, "
+              "then drag the files into the Sub Tool palette.")
 
 
 def data_dirs() -> list[Path]:
@@ -140,7 +140,7 @@ class CspAdapter(AppAdapter):
             size = v.get("BrushSize")
             detail = f"{size:g} {'mm' if v.get('BrushSizeUnit') == 2 else 'px'}" if isinstance(size, (int, float)) else ""
             if tips:
-                detail += f"，{len(tips)} 个笔尖素材"
+                detail += f", {len(tips)} tip materials"
             refs.append(BrushRef(
                 name=n.name, key=n.uuid.hex(), group=join_group(*n.path),
                 loader=(lambda n=n: load_installed_brush(snap, n, root, todb)),
@@ -151,7 +151,7 @@ class CspAdapter(AppAdapter):
     # -- installation --------------------------------------------------------------------------
     def install(self, inst: AppInstall, brushes: list[Brush], **options) -> InstallResult:
         if not brushes:
-            return InstallResult(False, "没有选择任何笔刷。")
+            return InstallResult(False, "No brushes selected.")
         if options.get("direct", False):
             return self._install_direct(inst, brushes, **options)
         return self._export(brushes, options.get("out_dir"), target_version=options.get("csp_version") or inst.version)
@@ -166,7 +166,7 @@ class CspAdapter(AppAdapter):
             if loses_images(b):
                 lossy.append(b)
             files.append(write_sut(b, dst, target_version=target_version or ""))
-        msg = (intro + "\n\n" if intro else "") + f"已导出 {len(files)} 个 Clip Studio Paint 子工具文件（.sut）到：\n{out}\n{_DRAG_HINT}"
+        msg = (intro + "\n\n" if intro else "") + f"Exported {len(files)} Clip Studio Paint sub tool files (.sut) to:\n{out}\n{_DRAG_HINT}"
         if lossy:
             from ..core.plugin import codec
 
@@ -174,22 +174,22 @@ class CspAdapter(AppAdapter):
             abr = out / f"{safe_filename(lossy[0].name if len(lossy) == 1 else 'BrushBridge')}_{stamp}.abr"
             try:
                 files += codec("abr").write(lossy, abr)
-                msg += (f"\n\n其中 {len(lossy)} 个笔刷的笔尖/纹理是新生成的 CSP 素材（已内嵌在 .sut 中）。"
-                        f"万一你的 CSP 版本无法读取，可改为把备用文件 {abr.name} 拖进「子工具」面板。")
+                msg += (f"\n\nNew tips or textures are embedded in {len(lossy)} .sut files."
+                        f" If CSP cannot read them, drag {abr.name} into the Sub Tool palette.")
             except Exception as e:  # noqa: BLE001 - the .sut files are still usable
-                msg += f"\n\n（额外导出 .abr 失败：{e}）"
+                msg += f"\n\nCould not export the extra .abr file: {e}"
         notes = sorted({n for b in brushes for n in b.notes})
         if notes:
-            msg += "\n\n转换提示：\n· " + "\n· ".join(notes)
+            msg += "\n\nConversion notes\n· " + "\n· ".join(notes)
         return InstallResult(True, msg, files=files)
 
     def _install_direct(self, inst: AppInstall, brushes: list[Brush], **options) -> InstallResult:
         todb = Path(options.get("todb") or inst.extra.get("todb") or "")
         if not todb.is_file():
-            return InstallResult(False, "找不到 Clip Studio Paint 的工具数据库（EditImageTool.todb），已改为导出文件。\n"
+            return InstallResult(False, "CSP tool database (EditImageTool.todb) missing. Exported files instead.\n"
                                  + self._export(brushes, target_version=inst.version).message)
         if self.is_running(inst):
-            return InstallResult(False, "请先关闭 Clip Studio Paint，再安装笔刷（直接写入工具设置需要软件处于关闭状态）。",
+            return InstallResult(False, "Close Clip Studio Paint before installing brushes directly.",
                                  needs_app_closed=True)
         root = Path(inst.extra.get("material_root") or material_root())
         direct, fallback = [], []
@@ -205,28 +205,28 @@ class CspAdapter(AppAdapter):
                 names = direct_install(todb, direct, tool=options.get("tool"), group=options.get("group") or DEFAULT_GROUP)
             except Exception as e:  # noqa: BLE001
                 shutil.copy2(bak, todb)
-                return InstallResult(False, f"写入 Clip Studio Paint 工具数据库失败，已恢复原文件：{e}", backup=bak)
+                return InstallResult(False, f"Could not update the CSP tool database. Restored the original file. {e}", backup=bak)
         group = options.get("group") or DEFAULT_GROUP
         msg = ""
         if names:
-            msg = (f"已把 {len(names)} 个笔刷写入 Clip Studio Paint（实验功能），启动软件后可在「{options.get('tool') or '毛笔'}」"
-                   f"工具的「{group}」子工具组中找到。\n原设置已备份到：{bak}")
+            msg = (f"Installed {len(names)} brushes in Clip Studio Paint (experimental). Open {options.get('tool') or 'Brush'}"
+                   f" → {group} after starting CSP.\nSettings backup: {bak}")
         if fallback:
             res = self._export(fallback, options.get("out_dir"),
-                               intro=msg + ("\n\n" if msg else "") + f"{len(fallback)} 个笔刷使用了素材，无法直接写入，已改为导出文件。",
+                               intro=msg + ("\n\n" if msg else "") + f"Exported {len(fallback)} brushes as files because their materials prevent direct installation.",
                                target_version=inst.version)
             res.backup = bak
             return res
         notes = sorted({n for b in direct for n in b.notes})
         if notes:
-            msg += "\n\n转换提示：\n· " + "\n· ".join(notes)
+            msg += "\n\nConversion notes\n· " + "\n· ".join(notes)
         return InstallResult(True, msg, backup=bak)
 
     def install_files(self, inst: AppInstall, files: list[Path]) -> InstallResult:
         files = [Path(f) for f in files]
         ok = [f for f in files if f.suffix.lower() in (".sut", ".abr")]
         if not ok:
-            return InstallResult(False, "Clip Studio Paint 只能导入 .sut 子工具文件或 .abr 笔刷文件。", files=files)
+            return InstallResult(False, "CSP accepts only .sut and .abr files.", files=files)
         out = export_dir("CSP")
         produced: list[Path] = []
         notes = []
@@ -241,13 +241,13 @@ class CspAdapter(AppAdapter):
 
                     dst = unique_path(out / f"{f.stem}_v6.abr")
                     convert_to_v62(f, dst)
-                    notes.append(f"{f.name} 是新版 ABR 格式，已自动转换为 Clip Studio Paint 能读取的 v6.2 格式。")
+                    notes.append(f"Converted {f.name} to ABR v6.2 for CSP compatibility.")
                     produced.append(dst)
                     continue
             if dst != f:
                 shutil.copy2(f, dst)
             produced.append(dst)
-        msg = f"文件已保存到：\n{out}\n{_DRAG_HINT}"
+        msg = f"Saved to:\n{out}\n{_DRAG_HINT}"
         if notes:
             msg += "\n\n" + "\n".join(notes)
         return InstallResult(True, msg, files=produced)
@@ -288,7 +288,7 @@ def direct_install(todb: Path, brushes: list[Brush], tool: Optional[str] = None,
         target = next((t for t in tools if tool and t.get("NodeName") == tool), None)
         target = target or next((t for t in tools if t.get("NodeDefaultIdentifier") == S.TOOL_BRUSH), None)
         if target is None:
-            raise RuntimeError("找不到「毛笔」工具")
+            raise RuntimeError("Brush tool missing")
         groups = _chain(nodes, target["NodeFirstChildUuid"])
         variants = {r["VariantID"]: dict(r) for r in con.execute("SELECT * FROM Variant")}
 
@@ -302,7 +302,7 @@ def direct_install(todb: Path, brushes: list[Brush], tool: Optional[str] = None,
                 v = variants.get(n.get("NodeVariantID"))
                 if n.get("NodeInputOp") in S.PAINT_OPS and S.is_brush_variant(v):
                     return n, v
-            raise RuntimeError("找不到可作为模板的笔刷子工具")
+            raise RuntimeError("No brush sub tool available as a template")
 
         max_vid = max(int(mgr.get("MaxVariantID") or 0), max((k for k in variants if isinstance(k, int)), default=0))
         grp = next((g for g in groups if g.get("NodeName") == group), None)
@@ -356,7 +356,7 @@ def direct_install(todb: Path, brushes: list[Brush], tool: Optional[str] = None,
             con.execute("UPDATE Manager SET MaxVariantID=?", (max_vid,))
         ok = con.execute("PRAGMA integrity_check").fetchone()[0]
         if ok != "ok":
-            raise RuntimeError(f"数据库校验失败：{ok}")
+            raise RuntimeError(f"Database validation failed: {ok}")
         return names
     finally:
         con.close()

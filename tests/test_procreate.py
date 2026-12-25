@@ -243,7 +243,7 @@ def test_brushset_roundtrip_order_and_name(tmp_path):
         assert f"{uid}/Brush.archive" in names and f"{uid}/Shape.png" in names
     info = sniff(out)
     assert info.format_id == "procreate" and info.brush_count == 3
-    assert info.details["笔刷集名称"] == "我的笔刷集"
+    assert info.details["Set name"] == "我的笔刷集"
 
     back = codec("procreate").read(out)
     assert [b.name for b in back] == ["一号", "二号", "三号"]
@@ -328,7 +328,7 @@ def test_secondary_color_and_heavy_pressure_hue():
     assert b.color.fg_bg_tilt == pytest.approx(1.0) and b.color.fg_bg_pressure == 0
     assert b.color.hue_pressure == pytest.approx(0.1)
     assert b.color.pressure_curves["hue"] == [(0.0, 1.0), (1.0, 0.0)]
-    assert any("辅助颜色" in n for n in b.notes)
+    assert any("secondary color" in n for n in b.notes)
     q = pc.brush_to_params(b, has_grain=False)
     assert q["dynamicsTiltSecondaryColor"] == pytest.approx(1.0)
     assert q["dynamicsPressureHue"] == pytest.approx(0.05)
@@ -368,10 +368,10 @@ def test_builtin_asset_approximations():
     leaf = builtin_shape("Simple-Leaf.png")
     assert leaf is not None and leaf.mode == "L" and 0 < np.asarray(leaf).mean() < 255
     assert builtin_shape("Totally-Unknown.png") is None
-    p = pc.template_params("内置")
+    p = pc.template_params("built-in")
     p["bundledShapePath"] = "Brush-Preset-Flat-Brush2.jpg"
     b = pc.params_to_brush(p, shape=None, grain=None, thumb=None)
-    assert len(b.tips) == 1 and any("近似图像" in n for n in b.notes)
+    assert len(b.tips) == 1 and any("similar shape" in n for n in b.notes)
 
 
 def test_user_library_supplies_builtin_images(tmp_path, monkeypatch):
@@ -390,7 +390,7 @@ def test_user_library_supplies_builtin_images(tmp_path, monkeypatch):
     b = pc.params_to_brush(p, shape=None, grain=None, thumb=None)
     assert b.tips[0].size == (64, 64) and np.asarray(b.tips[0])[30, 30] == 255
     assert b.texture is not None and abs(float(np.asarray(b.texture.image).mean()) - 77) < 3
-    assert not any("内置" in n for n in b.notes)
+    assert not any("built-in" in n for n in b.notes)
     assert procreate_builtin.library_has("Acrylic-Mix") and not procreate_builtin.library_has("Nope.jpg")
 
 
@@ -574,8 +574,8 @@ def test_adapter_detect(adapter):
     insts = a.detect()
     assert len(insts) == 1
     inst = insts[0]
-    assert inst.app_id == "procreate" and inst.version == "无法在电脑上检测"
-    assert inst.data_dir == home / "Desktop" / "brush-bridge 导出"
+    assert inst.app_id == "procreate" and inst.version == "Cannot detect on Mac"
+    assert inst.data_dir == home / "Desktop" / "Brush Bridge export"
     assert not inst.data_dir.exists()  # detect must not create anything
     assert a.desktop is False and "abr" in a.import_formats and a.native_format == "procreate"
     assert a.is_running(inst) is False
@@ -589,7 +589,7 @@ def test_adapter_detect_prefers_icloud(adapter, monkeypatch, tmp_path):
     icloud.mkdir()
     monkeypatch.setattr(ap, "icloud_drive_dir", lambda: icloud)
     inst = a.detect()[0]
-    assert inst.data_dir == icloud / "brush-bridge 导出"
+    assert inst.data_dir == icloud / "Brush Bridge export"
 
 
 def test_adapter_install_and_list(adapter):

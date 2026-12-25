@@ -255,20 +255,20 @@ def _warn_lossy(b: Brush) -> None:
     if b.source.format == "mypaint":
         return
     if b.tips:
-        b.warn("MyPaint 笔刷只有圆形/椭圆笔尖，图像笔尖已改为同尺寸的圆形笔尖。")
+        b.warn("Replaced image tips with round tips of the same size for MyPaint.")
     lost = []
     if b.texture is not None:
-        lost.append("纹理")
+        lost.append("Texture")
     if b.dual is not None:
-        lost.append("双重画笔")
+        lost.append("Dual brush")
     if b.count > 1:
-        lost.append("每次落笔多个笔尖")
+        lost.append("Multiple tips per dab")
     if b.blend_mode not in ("normal", "", "color"):
-        lost.append(f"混合模式“{b.blend_mode}”")
+        lost.append(f"Blend mode {b.blend_mode}")
     if lost:
-        b.warn("MyPaint 笔刷不支持" + "、".join(lost) + "，已忽略。")
+        b.warn("MyPaint does not support " + ", ".join(lost) + ". Skipped.")
     if b.flow < 0.99:
-        b.warn("MyPaint 没有单独的“流量”，已合并到不透明度。")
+        b.warn("Merged flow into opacity for MyPaint.")
     b.warn_extras("MyPaint")
 
 
@@ -318,7 +318,7 @@ def _fix_to_v3(src: Path, out_dir: Path) -> list[Path]:
 @register_codec
 class MyPaintCodec(FormatCodec):
     id = "mypaint"
-    name = "MyPaint 笔刷 (.myb)"
+    name = "MyPaint brushes (.myb)"
     extensions = (".myb",)
     can_read = True
     can_write = True
@@ -333,12 +333,12 @@ class MyPaintCodec(FormatCodec):
             return None
         fmt = "JSON" if version >= 3 else "INI"
         info = FileInfo(path, self.id, self.name, f"v{version}", 1,
-                        details={"类型": "MyPaint 笔刷", "格式": f"v{version} ({fmt})", "参数数": str(len(settings))})
+                        details={"Type": "MyPaint brush", "Format": f"v{version} ({fmt})", "Parameter count": str(len(settings))})
         if meta.get("notes"):
-            info.details["说明"] = meta["notes"][:120]
+            info.details["Details"] = meta["notes"][:120]
         if version < 3:
-            info.problems.append("这是旧版 MyPaint 笔刷（v1/v2 文本格式），GIMP 和 Krita 只能读取 v3（JSON）格式。")
-            info.fixes.append(Fix("升级为 v3 (JSON)", "转换为 MyPaint 1.1+ / GIMP 2.10+ / Krita 5 都能读取的 v3 格式。",
+            info.problems.append("GIMP and Krita require MyPaint v3 (JSON). This brush uses v1 or v2 text.")
+            info.fixes.append(Fix("Upgrade to v3 (JSON)", "Convert for MyPaint 1.1+, GIMP 2.10+ and Krita 5.",
                                   _fix_to_v3))
         return info
 
@@ -408,16 +408,16 @@ class MyPaintCodec(FormatCodec):
         major = _major_minor(app_version)
         if app_id == "gimp":
             if app_version and major < (2, 10):
-                return "GIMP 2.10 之前没有 MyPaint 笔刷工具，无法使用 .myb 笔刷。"
+                return "MyPaint brushes require GIMP 2.10 or later."
             if old:
-                return "GIMP 只能读取 v3（JSON）格式的 MyPaint 笔刷，请先升级。"
+                return "Upgrade to MyPaint v3 (JSON) for GIMP."
         if app_id == "krita":
             if app_version and major < (5, 0):
-                return "Krita 5.0 之前不能导入 MyPaint 笔刷（.myb）。"
+                return "MyPaint brushes require Krita 5 or later."
             if old:
-                return "Krita 只能读取 v3（JSON）格式的 MyPaint 笔刷，请先升级。"
+                return "Upgrade to MyPaint v3 (JSON) for Krita."
         if app_id == "mypaint" and not old and app_version and major < (1, 1):
-            return "MyPaint 1.1 之前的版本不能读取 v3（JSON）笔刷，请用 v2 格式导出。"
+            return "Export as v2 for MyPaint versions before 1.1."
         return None
 
 

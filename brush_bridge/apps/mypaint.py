@@ -86,7 +86,7 @@ class MyPaintAdapter(AppAdapter):
         for f in sorted(bdir.rglob("*.myb")):
             try:
                 for r in mc.list_refs(f):
-                    r.group = "我的笔刷" if f.parent == bdir else f.parent.name
+                    r.group = "My Brushes" if f.parent == bdir else f.parent.name
                     refs.append(r)
             except Exception:
                 continue
@@ -94,7 +94,7 @@ class MyPaintAdapter(AppAdapter):
 
     def install(self, inst: AppInstall, brushes: list[Brush], **options) -> InstallResult:
         if not brushes:
-            return InstallResult(False, "没有选择任何笔刷。")
+            return InstallResult(False, "No brushes selected.")
         stage = export_dir("MyPaint") / time.strftime("%m%d-%H%M%S")
         stage.mkdir(parents=True, exist_ok=True)
         files: list[Path] = []
@@ -108,16 +108,16 @@ class MyPaintAdapter(AppAdapter):
         res = self.install_files(inst, files)
         notes = sorted({n for b in brushes for n in b.notes})
         if notes:
-            res.message += "\n\n转换提示：\n· " + "\n· ".join(notes)
+            res.message += "\n\nConversion notes\n· " + "\n· ".join(notes)
         return res
 
     def install_files(self, inst: AppInstall, files: list[Path]) -> InstallResult:
         files = [Path(f) for f in files]
         ok = [f for f in files if f.suffix.lower() == ".myb"]
         if not ok:
-            return InstallResult(False, "MyPaint 只能导入 .myb 笔刷文件。", files=files)
+            return InstallResult(False, "MyPaint accepts only .myb files.", files=files)
         if not inst.data_dir:
-            return InstallResult(False, "找不到 MyPaint 的笔刷文件夹，请手动导入下面的文件。", files=ok)
+            return InstallResult(False, "MyPaint brush folder missing. Import the files below manually.", files=ok)
         dest_dir = Path(inst.data_dir) / SUB_DIR
         installed: list[Path] = []
         try:
@@ -130,7 +130,7 @@ class MyPaintAdapter(AppAdapter):
                 if prev.is_file():
                     shutil.copy2(prev, dest.with_name(dest.stem + "_prev.png"))
         except OSError as e:
-            return InstallResult(False, f"无法写入 MyPaint 笔刷文件夹：{e}\n请手动导入下面的文件。", files=ok)
-        tail = ("MyPaint 正在运行：请重启 MyPaint，新笔刷会出现在笔刷列表的「失物招领」(Lost & Found) 分组中。"
-                if self.is_running(inst) else "下次启动 MyPaint 时，新笔刷会出现在「失物招领」(Lost & Found) 分组中。")
-        return InstallResult(True, f"已安装到 MyPaint 笔刷文件夹：{dest_dir}\n{tail}", files=installed)
+            return InstallResult(False, f"Could not write to MyPaint’s brush folder: {e}\nImport the files below manually.", files=ok)
+        tail = ("Restart MyPaint and look under Lost & Found."
+                if self.is_running(inst) else "The brushes will appear under Lost & Found next time MyPaint starts.")
+        return InstallResult(True, f"Installed in MyPaint’s brush folder: {dest_dir}\n{tail}", files=installed)
