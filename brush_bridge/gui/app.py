@@ -12,8 +12,8 @@ from PIL import Image
 from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QIcon, QPalette, QPixmap
 from PySide6.QtWidgets import (
-    QAbstractItemView, QApplication, QComboBox, QFileDialog, QFrame, QHBoxLayout,     QHeaderView, QInputDialog, QLabel,
-    QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPushButton, QSplitter, QTableWidget,
+    QAbstractItemView, QApplication, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFrame, QHBoxLayout,     QHeaderView, QInputDialog, QLabel,
+    QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit, QPushButton, QSplitter, QTableWidget,
     QTableWidgetItem, QTabWidget, QTextBrowser, QVBoxLayout, QWidget,
 )
 
@@ -54,7 +54,7 @@ QWidget { font-size: 13px; }
 QMainWindow, QTabWidget::pane { background: #191c23; }
 QTabBar::tab { padding: 8px 18px; font-size: 14px; background: #242a34; color: #c5cfdf; }
 QTabBar::tab:selected { background: #323e53; color: #ffffff; border-bottom: 2px solid #81afff; font-weight: bold; }
-QLineEdit, QComboBox, QTextBrowser, QTableWidget {
+QLineEdit, QComboBox, QPlainTextEdit, QTextBrowser, QTableWidget {
     background: #222730; color: #f4f6fb; border: 1px solid #515d70; border-radius: 5px; padding: 5px;
 }
 QLineEdit:focus, QComboBox:focus, QPushButton:focus { border-color: #87b6ff; }
@@ -133,19 +133,27 @@ def pil_to_pixmap(img: Image.Image, size: int = THUMB) -> QPixmap:
 
 
 def result_dialog(parent, ok: bool, message: str, files: list[Path]):
-    box = QMessageBox(parent)
+    box = QDialog(parent)
     box.setWindowTitle("Done" if ok else "Partially completed")
-    box.setIcon(QMessageBox.Information if ok else QMessageBox.Warning)
-    box.setText(message)
+    layout = QVBoxLayout(box)
+    text = QPlainTextEdit(box)
+    text.setReadOnly(True)
     if files:
-        box.setDetailedText("\n".join(str(f) for f in files))
-        btn = box.addButton("Open containing folder", QMessageBox.ActionRole)
-    else:
-        btn = None
-    box.addButton("OK", QMessageBox.AcceptRole)
+        message += "\n\nFiles\n" + "\n".join(map(str, files))
+    text.setPlainText(message)
+    layout.addWidget(text, 1)
+
+    buttons = QDialogButtonBox(QDialogButtonBox.Ok, box)
+    buttons.accepted.connect(box.accept)
+    buttons.button(QDialogButtonBox.Ok).setDefault(True)
+    if files:
+        folder = buttons.addButton("Open containing folder", QDialogButtonBox.ActionRole)
+        folder.clicked.connect(lambda: open_in_explorer(Path(files[0])))
+    layout.addWidget(buttons)
+    screen = box.screen().availableGeometry()
+    height = 140 + min(16, text.blockCount()) * text.fontMetrics().lineSpacing()
+    box.resize(min(620, int(screen.width() * 0.85)), min(height, int(screen.height() * 0.7)))
     box.exec()
-    if btn is not None and box.clickedButton() is btn:
-        open_in_explorer(Path(files[0]))
 
 
 # ---------------------------------------------------------------------------------------------

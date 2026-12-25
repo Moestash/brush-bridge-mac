@@ -259,3 +259,35 @@ def test_group_tree_nested(qapp, win):
     # flat sources hide the tree
     t._show_refs([BrushRef(name="x", key="0")], "file", None)
     assert t.group.isHidden()
+
+def test_long_export_result_scrolls_with_fixed_buttons(qapp, tmp_path, monkeypatch):
+    from brush_bridge.gui import app
+
+    files = [tmp_path / ("a" * 180 + ".abr")]
+    warnings = "\n".join(f"Warning {i}" for i in range(2000))
+    opened = []
+    monkeypatch.setattr(app, "open_in_explorer", opened.append)
+
+    def inspect(dialog):
+        dialog.show()
+        qapp.processEvents()
+        text = dialog.findChild(QtWidgets.QPlainTextEdit)
+        buttons = dialog.findChild(QtWidgets.QDialogButtonBox)
+        ok = buttons.button(QtWidgets.QDialogButtonBox.Ok)
+        assert text.isReadOnly() and text.toPlainText().startswith(warnings)
+        assert text.toPlainText().endswith(str(files[0]))
+        assert dialog.height() <= dialog.screen().availableGeometry().height() * 0.7
+        scroll = text.verticalScrollBar()
+        assert scroll.maximum() > 0 and scroll.value() == 0
+        before = buttons.geometry()
+        scroll.setValue(scroll.maximum())
+        qapp.processEvents()
+        assert buttons.geometry() == before and dialog.rect().contains(before)
+        assert ok.isVisible() and before.top() > text.geometry().bottom()
+        next(b for b in buttons.buttons() if b is not ok).click()
+        assert opened == files
+        ok.click()
+        assert not dialog.isVisible()
+
+    monkeypatch.setattr(QtWidgets.QDialog, "exec", inspect)
+    app.result_dialog(None, True, warnings, files)
